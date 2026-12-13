@@ -1,0 +1,47 @@
+package io.github.ksvxydv.attendx.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Upsert
+import io.github.ksvxydv.attendx.data.local.entity.AttendanceRecordEntity
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AttendanceRecordDao {
+
+    @Query(
+        """
+        SELECT ar.* FROM attendance_records ar
+        INNER JOIN subjects s ON ar.subjectId = s.id
+        WHERE s.semesterId = :semesterId
+        ORDER BY ar.dateEpochDay DESC, ar.updatedAt DESC
+        """,
+    )
+    fun observeBySemester(semesterId: String): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE subjectId = :subjectId ORDER BY dateEpochDay DESC, updatedAt DESC")
+    fun observeBySubject(subjectId: String): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE dateEpochDay = :dateEpochDay ORDER BY updatedAt ASC")
+    fun observeByDate(dateEpochDay: Long): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE slotId = :slotId AND dateEpochDay = :dateEpochDay LIMIT 1")
+    suspend fun getBySlotAndDate(slotId: String, dateEpochDay: Long): AttendanceRecordEntity?
+
+    @Query("SELECT * FROM attendance_records WHERE id = :recordId LIMIT 1")
+    suspend fun getById(recordId: String): AttendanceRecordEntity?
+
+    @Upsert
+    suspend fun upsert(record: AttendanceRecordEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertStrict(record: AttendanceRecordEntity)
+
+    @Query("DELETE FROM attendance_records WHERE slotId = :slotId AND dateEpochDay = :dateEpochDay")
+    suspend fun deleteBySlotAndDate(slotId: String, dateEpochDay: Long): Int
+
+    @Query("DELETE FROM attendance_records WHERE id = :recordId")
+    suspend fun deleteById(recordId: String): Int
+}
