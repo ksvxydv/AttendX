@@ -14,6 +14,9 @@ interface SubjectDao {
     @Query("SELECT * FROM subjects WHERE semesterId = :semesterId ORDER BY isArchived ASC, name ASC")
     fun observeBySemester(semesterId: String): Flow<List<SubjectEntity>>
 
+    @Query("SELECT * FROM subjects WHERE semesterId = :semesterId ORDER BY isArchived ASC, name ASC")
+    suspend fun getAllBySemester(semesterId: String): List<SubjectEntity>
+
     @Query("SELECT * FROM subjects WHERE semesterId = :semesterId AND isArchived = 0 ORDER BY name ASC")
     suspend fun getActiveBySemester(semesterId: String): List<SubjectEntity>
 
@@ -38,6 +41,16 @@ interface SubjectDao {
         """,
     )
     fun observeBaselinesBySemester(semesterId: String): Flow<List<SubjectBaselineEntity>>
+
+    @Query(
+        """
+        SELECT sb.* FROM subject_baselines sb
+        INNER JOIN subjects s ON sb.subjectId = s.id
+        WHERE s.semesterId = :semesterId
+        ORDER BY sb.subjectId ASC, sb.componentType ASC
+        """,
+    )
+    suspend fun getBaselinesBySemester(semesterId: String): List<SubjectBaselineEntity>
 
     @Query("SELECT * FROM subject_baselines WHERE subjectId = :subjectId ORDER BY componentType ASC")
     fun observeBaselinesBySubject(subjectId: String): Flow<List<SubjectBaselineEntity>>

@@ -15,14 +15,10 @@ import io.github.ksvxydv.attendx.data.local.dao.HolidayDao
 import io.github.ksvxydv.attendx.data.local.dao.SemesterDao
 import io.github.ksvxydv.attendx.data.local.dao.SubjectDao
 import io.github.ksvxydv.attendx.data.local.dao.TimetableSlotDao
-import io.github.ksvxydv.attendx.data.repository.AlarmSyncTrigger
 import io.github.ksvxydv.attendx.data.repository.DateProvider
 import io.github.ksvxydv.attendx.data.repository.EpochClock
-import io.github.ksvxydv.attendx.data.repository.NoOpAlarmSyncTrigger
-import io.github.ksvxydv.attendx.data.repository.NoOpWidgetSyncTrigger
 import io.github.ksvxydv.attendx.data.repository.SystemDateProvider
 import io.github.ksvxydv.attendx.data.repository.SystemEpochClock
-import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
 import javax.inject.Singleton
 
 @Module
@@ -62,12 +58,6 @@ object DatabaseModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryBindingsModule {
-
-    @Binds
-    abstract fun bindWidgetSyncTrigger(impl: NoOpWidgetSyncTrigger): WidgetSyncTrigger
-
-    @Binds
-    abstract fun bindAlarmSyncTrigger(impl: NoOpAlarmSyncTrigger): AlarmSyncTrigger
 
     @Binds
     abstract fun bindEpochClock(impl: SystemEpochClock): EpochClock

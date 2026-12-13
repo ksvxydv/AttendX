@@ -86,6 +86,39 @@ class AttendanceRepository @Inject constructor(
         holidayDao.observeBySemester(semesterId).map { entities -> entities.map { it.toDomain() } }
 
     // -------------------------------------------------------------------------
+    // One-Shot Snapshots (used by Alarms, Notifications, and Glance Widget)
+    // -------------------------------------------------------------------------
+
+    suspend fun getActiveSemester(): Semester? = semesterDao.getActive()?.toDomain()
+
+    suspend fun getSubjects(semesterId: String): List<Subject> =
+        subjectDao.getAllBySemester(semesterId).map { it.toDomain() }
+
+    suspend fun getSubjectById(subjectId: String): Subject? =
+        subjectDao.getById(subjectId)?.toDomain()
+
+    suspend fun getBaselines(semesterId: String): List<SubjectBaseline> =
+        subjectDao.getBaselinesBySemester(semesterId).map { it.toDomain() }
+
+    suspend fun getActiveSlots(semesterId: String): List<TimetableSlot> =
+        timetableSlotDao.getActiveBySemester(semesterId).map { it.toDomain() }
+
+    suspend fun getSlotById(slotId: String): TimetableSlot? =
+        timetableSlotDao.getById(slotId)?.toDomain()
+
+    suspend fun getRecordsBySemester(semesterId: String): List<AttendanceRecord> =
+        attendanceRecordDao.getBySemester(semesterId).map { it.toDomain() }
+
+    suspend fun getRecordsByDate(dateEpochDay: Long): List<AttendanceRecord> =
+        attendanceRecordDao.getByDate(dateEpochDay).map { it.toDomain() }
+
+    suspend fun getRecordBySlotAndDate(slotId: String, dateEpochDay: Long): AttendanceRecord? =
+        attendanceRecordDao.getBySlotAndDate(slotId, dateEpochDay)?.toDomain()
+
+    suspend fun getHolidays(semesterId: String): List<Holiday> =
+        holidayDao.getBySemester(semesterId).map { it.toDomain() }
+
+    // -------------------------------------------------------------------------
     // Single Write Path — Attendance Mutations
     // -------------------------------------------------------------------------
 

@@ -1,5 +1,10 @@
 package io.github.ksvxydv.attendx.ui.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,9 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -52,6 +60,7 @@ import io.github.ksvxydv.attendx.ui.semester.SemesterOnboardingScreen
 import io.github.ksvxydv.attendx.ui.semester.SemesterSwitcherSheet
 import io.github.ksvxydv.attendx.ui.semester.SemesterViewModel
 import io.github.ksvxydv.attendx.ui.settings.SettingsScreen
+import io.github.ksvxydv.attendx.ui.settings.SettingsViewModel
 import io.github.ksvxydv.attendx.ui.subjects.SubjectEditorScreen
 import io.github.ksvxydv.attendx.ui.subjects.SubjectsScreen
 import io.github.ksvxydv.attendx.ui.timetable.TimetableScreen
@@ -63,9 +72,40 @@ import io.github.ksvxydv.attendx.ui.today.TodayScreen
 fun AttendXNavShell(
     modifier: Modifier = Modifier,
     semesterViewModel: SemesterViewModel = hiltViewModel(),
+    settingsViewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val semesterState by semesterViewModel.uiState.collectAsStateWithLifecycle()
+    val settingsState by settingsViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var showSemesterSwitcher by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        settingsViewModel.markNotificationPromptShown()
+        settingsViewModel.refreshSystemStatus(reschedule = true)
+    }
+
+    LaunchedEffect(
+        semesterState.activeSemester?.id,
+        settingsState.isLoaded,
+        settingsState.notificationPromptShown,
+    ) {
+        if (semesterState.activeSemester != null &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            settingsState.isLoaded &&
+            !settingsState.notificationPromptShown
+        ) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            settingsViewModel.markNotificationPromptShown()
+            if (!granted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     when {
         semesterState.isLoading -> {

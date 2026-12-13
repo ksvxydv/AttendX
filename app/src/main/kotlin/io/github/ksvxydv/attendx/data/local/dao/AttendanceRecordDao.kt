@@ -21,11 +21,24 @@ interface AttendanceRecordDao {
     )
     fun observeBySemester(semesterId: String): Flow<List<AttendanceRecordEntity>>
 
+    @Query(
+        """
+        SELECT ar.* FROM attendance_records ar
+        INNER JOIN subjects s ON ar.subjectId = s.id
+        WHERE s.semesterId = :semesterId
+        ORDER BY ar.dateEpochDay DESC, ar.updatedAt DESC
+        """,
+    )
+    suspend fun getBySemester(semesterId: String): List<AttendanceRecordEntity>
+
     @Query("SELECT * FROM attendance_records WHERE subjectId = :subjectId ORDER BY dateEpochDay DESC, updatedAt DESC")
     fun observeBySubject(subjectId: String): Flow<List<AttendanceRecordEntity>>
 
     @Query("SELECT * FROM attendance_records WHERE dateEpochDay = :dateEpochDay ORDER BY updatedAt ASC")
     fun observeByDate(dateEpochDay: Long): Flow<List<AttendanceRecordEntity>>
+
+    @Query("SELECT * FROM attendance_records WHERE dateEpochDay = :dateEpochDay ORDER BY updatedAt ASC")
+    suspend fun getByDate(dateEpochDay: Long): List<AttendanceRecordEntity>
 
     @Query("SELECT * FROM attendance_records WHERE slotId = :slotId AND dateEpochDay = :dateEpochDay LIMIT 1")
     suspend fun getBySlotAndDate(slotId: String, dateEpochDay: Long): AttendanceRecordEntity?

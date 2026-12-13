@@ -10,4 +10,8 @@
     <string name="nav_add_subject">Add Subject</string>
     <string name="nav_edit_subject">Edit Subject</string>
     <string name="action_switch_semester">Switch Semester</string>
+    <string name="notification_channel_class_end_name">Class-End Reminders</string>
+    <string name="notification_channel_class_end_description">Reminders after a scheduled class ends with quick attendance actions.</string>
+    <string name="widget_name">AttendX Summary</string>
+    <string name="widget_description">Shows your overall attendance percentage and today\'s remaining classes.</string>
 </resources>
