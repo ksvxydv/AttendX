@@ -16,9 +16,11 @@ import io.github.ksvxydv.attendx.data.local.dao.SemesterDao
 import io.github.ksvxydv.attendx.data.local.dao.SubjectDao
 import io.github.ksvxydv.attendx.data.local.dao.TimetableSlotDao
 import io.github.ksvxydv.attendx.data.repository.AlarmSyncTrigger
+import io.github.ksvxydv.attendx.data.repository.DateProvider
 import io.github.ksvxydv.attendx.data.repository.EpochClock
 import io.github.ksvxydv.attendx.data.repository.NoOpAlarmSyncTrigger
 import io.github.ksvxydv.attendx.data.repository.NoOpWidgetSyncTrigger
+import io.github.ksvxydv.attendx.data.repository.SystemDateProvider
 import io.github.ksvxydv.attendx.data.repository.SystemEpochClock
 import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
 import javax.inject.Singleton
@@ -69,4 +71,7 @@ abstract class RepositoryBindingsModule {
 
     @Binds
     abstract fun bindEpochClock(impl: SystemEpochClock): EpochClock
+
+    @Binds
+    abstract fun bindDateProvider(impl: SystemDateProvider): DateProvider
 }

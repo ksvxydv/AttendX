@@ -231,4 +231,29 @@ class TimetableExpanderTest {
 
         assertEquals(2L, remaining)
     }
+
+    @Test
+    fun expand_sameDayClosedSlot_producesZeroOccurrences() {
+        val day = LocalDate.of(2026, 1, 5).toEpochDay()
+        val closedSameDaySlot = TimetableSlot(
+            id = "closed-same-day",
+            subjectId = "sub-1",
+            componentType = ComponentType.LECTURE,
+            units = 1,
+            dayOfWeek = DayOfWeek.MONDAY.value,
+            startTimeMinutes = 540,
+            endTimeMinutes = 600,
+            effectiveFromEpochDay = day,
+            effectiveToEpochDay = day - 1L,
+        )
+
+        val occurrences = TimetableExpander.expand(
+            slots = listOf(closedSameDaySlot),
+            holidays = emptyList(),
+            fromEpochDay = day,
+            toEpochDay = day + 14,
+        )
+
+        assertTrue(occurrences.isEmpty())
+    }
 }

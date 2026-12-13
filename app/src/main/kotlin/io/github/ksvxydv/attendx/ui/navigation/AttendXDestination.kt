@@ -23,14 +23,19 @@ object AttendXRoutes {
     const val CALENDAR = "calendar"
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
+    const val SUBJECT_EDITOR = "subject_editor?subjectId={subjectId}"
 
-    fun titleResForRoute(route: String?): Int = when (route) {
-        TODAY -> R.string.nav_today
-        SUBJECTS -> R.string.nav_subjects
-        TIMETABLE -> R.string.nav_timetable
-        CALENDAR -> R.string.nav_calendar
-        ANALYTICS -> R.string.nav_analytics
-        SETTINGS -> R.string.nav_settings
+    fun subjectEditorRoute(subjectId: String? = null): String =
+        if (subjectId == null) "subject_editor" else "subject_editor?subjectId=$subjectId"
+
+    fun titleResForRoute(route: String?): Int = when {
+        route == TODAY -> R.string.nav_today
+        route == SUBJECTS -> R.string.nav_subjects
+        route == TIMETABLE -> R.string.nav_timetable
+        route == CALENDAR -> R.string.nav_calendar
+        route == ANALYTICS -> R.string.nav_analytics
+        route == SETTINGS -> R.string.nav_settings
+        route?.startsWith("subject_editor") == true -> R.string.nav_add_subject
         else -> R.string.app_name
     }
 }

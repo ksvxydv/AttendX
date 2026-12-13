@@ -1,0 +1,389 @@
+package io.github.ksvxydv.attendx.ui.subjects
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ksvxydv.attendx.domain.model.ComponentType
+import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.IntegerOutlinedField
+import io.github.ksvxydv.attendx.ui.components.SubjectColorPalette
+import kotlin.math.roundToInt
+
+/** Add/Edit Subject screen supporting color tag, meeting URL, target override, and baselines. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SubjectEditorScreen(
+    onNavigateBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: SubjectEditorViewModel = hiltViewModel(),
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    if (uiState.isLoading) {
+        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    val semester = uiState.activeSemester ?: return
+    val existing = uiState.existingSubject
+
+    var initializedForKey by remember { mutableStateOf<String?>(null) }
+    var name by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    var instructor by remember { mutableStateOf("") }
+    var meetingUrl by remember { mutableStateOf("") }
+    var colorArgb by remember { mutableLongStateOf(uiState.defaultColorArgb) }
+    var useCustomTarget by remember { mutableStateOf(false) }
+    var targetPercent by remember { mutableIntStateOf(semester.defaultTargetPercent) }
+    val attendedInputs = remember { mutableStateMapOf<ComponentType, String>() }
+    val totalInputs = remember { mutableStateMapOf<ComponentType, String>() }
+    var attemptedSubmit by remember { mutableStateOf(false) }
+
+    val initKey = existing?.id ?: "new"
+    LaunchedEffect(initKey, uiState.existingBaselines.size) {
+        if (initializedForKey != initKey) {
+            name = existing?.name ?: ""
+            code = existing?.code ?: ""
+            instructor = existing?.instructorName ?: ""
+            meetingUrl = existing?.meetingUrl ?: ""
+            colorArgb = existing?.colorArgb ?: uiState.defaultColorArgb
+            useCustomTarget = existing?.targetPercentOverride != null
+            targetPercent = existing?.targetPercentOverride ?: semester.defaultTargetPercent
+            ComponentType.entries.forEach { type ->
+                val baseline = uiState.existingBaselines[type]
+                attendedInputs[type] = baseline?.attendedUnits?.toString() ?: ""
+                totalInputs[type] = baseline?.totalUnits?.toString() ?: ""
+            }
+            initializedForKey = initKey
+        }
+    }
+
+    val nameError = attemptedSubmit && name.trim().isEmpty()
+    val baselineErrors = ComponentType.entries.associateWith { type ->
+        val attended = attendedInputs[type]?.toIntOrNull() ?: 0
+        val total = totalInputs[type]?.toIntOrNull() ?: 0
+        total < attended
+    }
+    val hasBaselineError = baselineErrors.values.any { it }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("Subject Name *") },
+            placeholder = { Text("e.g., Operating Systems") },
+            singleLine = true,
+            isError = nameError,
+            supportingText = if (nameError) {
+                { Text("Subject name is required") }
+            } else {
+                null
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = code,
+                onValueChange = { code = it },
+                label = { Text("Course Code") },
+                placeholder = { Text("CS301") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = instructor,
+                onValueChange = { instructor = it },
+                label = { Text("Instructor") },
+                singleLine = true,
+                modifier = Modifier.weight(1.3f),
+            )
+        }
+
+        OutlinedTextField(
+            value = meetingUrl,
+            onValueChange = { meetingUrl = it },
+            label = { Text("Meeting URL (optional)") },
+            placeholder = { Text("https://meet.google.com/...") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = "Color Tag",
+                style = MaterialTheme.typography.titleMedium,
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SubjectColorPalette.forEach { swatch ->
+                    val selected = colorArgb == swatch
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(Color(swatch))
+                            .then(
+                                if (selected) {
+                                    Modifier.border(
+                                        width = 3.dp,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        shape = CircleShape,
+                                    )
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .clickable { colorArgb = swatch },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = "Selected color",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Custom Target Percentage",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = if (useCustomTarget) {
+                                "Overrides semester default (${semester.defaultTargetPercent}%)"
+                            } else {
+                                "Using semester default (${semester.defaultTargetPercent}%)"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = useCustomTarget,
+                        onCheckedChange = { useCustomTarget = it },
+                    )
+                }
+
+                if (useCustomTarget) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Target",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "$targetPercent%",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    Slider(
+                        value = targetPercent.toFloat(),
+                        onValueChange = { targetPercent = it.roundToInt().coerceIn(1, 100) },
+                        valueRange = 1f..100f,
+                    )
+                }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "Mid-Semester Baseline (Optional)",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "Enter units attended and total units held before you started tracking in AttendX.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                ComponentType.entries.forEach { type ->
+                    val hasError = baselineErrors[type] == true
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = AttendXFormatters.componentLabel(type),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            IntegerOutlinedField(
+                                value = attendedInputs[type].orEmpty(),
+                                onValueChange = { attendedInputs[type] = it },
+                                label = "Attended units",
+                                isError = hasError,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IntegerOutlinedField(
+                                value = totalInputs[type].orEmpty(),
+                                onValueChange = { totalInputs[type] = it },
+                                label = "Total units",
+                                isError = hasError,
+                                supportingText = if (hasError) "Must be ≥ attended" else null,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (existing != null) {
+            OutlinedButton(
+                onClick = { viewModel.toggleArchive(onNavigateBack) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(
+                    imageVector = if (existing.isArchived) {
+                        Icons.Outlined.Unarchive
+                    } else {
+                        Icons.Outlined.Archive
+                    },
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(if (existing.isArchived) "Unarchive Subject" else "Archive Subject")
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onNavigateBack,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text("Cancel")
+            }
+            Button(
+                onClick = {
+                    attemptedSubmit = true
+                    if (name.trim().isNotEmpty() && !hasBaselineError) {
+                        val baselineMap = ComponentType.entries.associateWith { type ->
+                            val attended = attendedInputs[type]?.toIntOrNull() ?: 0
+                            val total = totalInputs[type]?.toIntOrNull() ?: 0
+                            attended to total
+                        }
+                        viewModel.saveSubject(
+                            name = name,
+                            code = code,
+                            instructorName = instructor,
+                            meetingUrl = meetingUrl,
+                            colorArgb = colorArgb,
+                            targetPercentOverride = if (useCustomTarget) targetPercent else null,
+                            baselines = baselineMap,
+                            onSaved = onNavigateBack,
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(if (existing == null) "Save Subject" else "Update Subject")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}

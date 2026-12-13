@@ -90,8 +90,8 @@ data class TimetableSlot(
             "endTimeMinutes ($endTimeMinutes) must be > startTimeMinutes ($startTimeMinutes) and <= 1440"
         }
         effectiveToEpochDay?.let { endDay ->
-            require(endDay >= effectiveFromEpochDay) {
-                "effectiveToEpochDay ($endDay) must be >= effectiveFromEpochDay ($effectiveFromEpochDay)"
+            require(endDay >= effectiveFromEpochDay - 1L) {
+                "effectiveToEpochDay ($endDay) must be >= effectiveFromEpochDay - 1 (${effectiveFromEpochDay - 1L})"
             }
         }
     }
