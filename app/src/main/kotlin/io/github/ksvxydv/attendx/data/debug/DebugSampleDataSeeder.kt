@@ -42,7 +42,7 @@ data class DebugSeedResult(
  * Strictly gated behind [BuildConfig.DEBUG]; no-ops in release builds.
  */
 @Singleton
-class DebugSampleDataSeeder @Inject constructor(
+class DebugSampleDataSeeder internal constructor(
     private val database: AttendXDatabase,
     private val semesterDao: SemesterDao,
     private val subjectDao: SubjectDao,
@@ -53,10 +53,37 @@ class DebugSampleDataSeeder @Inject constructor(
     private val alarmSyncTrigger: AlarmSyncTrigger,
     private val dateProvider: DateProvider,
     private val clock: EpochClock,
+    private val isDebugBuild: Boolean,
 ) {
 
+    @Inject
+    constructor(
+        database: AttendXDatabase,
+        semesterDao: SemesterDao,
+        subjectDao: SubjectDao,
+        timetableSlotDao: TimetableSlotDao,
+        attendanceRecordDao: AttendanceRecordDao,
+        holidayDao: HolidayDao,
+        widgetSyncTrigger: WidgetSyncTrigger,
+        alarmSyncTrigger: AlarmSyncTrigger,
+        dateProvider: DateProvider,
+        clock: EpochClock,
+    ) : this(
+        database = database,
+        semesterDao = semesterDao,
+        subjectDao = subjectDao,
+        timetableSlotDao = timetableSlotDao,
+        attendanceRecordDao = attendanceRecordDao,
+        holidayDao = holidayDao,
+        widgetSyncTrigger = widgetSyncTrigger,
+        alarmSyncTrigger = alarmSyncTrigger,
+        dateProvider = dateProvider,
+        clock = clock,
+        isDebugBuild = BuildConfig.DEBUG,
+    )
+
     suspend fun seed30DaysSampleData(): DebugSeedResult? {
-        if (!BuildConfig.DEBUG) return null
+        if (!isDebugBuild) return null
 
         val today = dateProvider.todayEpochDay()
         val now = clock.nowMillis()

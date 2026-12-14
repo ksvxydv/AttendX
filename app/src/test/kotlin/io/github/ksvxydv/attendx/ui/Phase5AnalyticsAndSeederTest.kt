@@ -48,6 +48,7 @@ class Phase5AnalyticsAndSeederTest {
     private lateinit var database: AttendXDatabase
     private lateinit var repository: AttendanceRepository
     private lateinit var seeder: DebugSampleDataSeeder
+    private lateinit var defaultBuildSeeder: DebugSampleDataSeeder
     private var fakeNow = 200_000L
     private var widgetTriggerCount = 0
     private var alarmTriggerCount = 0
@@ -95,6 +96,19 @@ class Phase5AnalyticsAndSeederTest {
             clock = clock,
         )
 
+        defaultBuildSeeder = DebugSampleDataSeeder(
+            database = database,
+            semesterDao = database.semesterDao(),
+            subjectDao = database.subjectDao(),
+            timetableSlotDao = database.timetableSlotDao(),
+            attendanceRecordDao = database.attendanceRecordDao(),
+            holidayDao = database.holidayDao(),
+            widgetSyncTrigger = widgetTrigger,
+            alarmSyncTrigger = alarmTrigger,
+            dateProvider = dateProvider,
+            clock = clock,
+        )
+
         seeder = DebugSampleDataSeeder(
             database = database,
             semesterDao = database.semesterDao(),
@@ -106,6 +120,7 @@ class Phase5AnalyticsAndSeederTest {
             alarmSyncTrigger = alarmTrigger,
             dateProvider = dateProvider,
             clock = clock,
+            isDebugBuild = true,
         )
     }
 
@@ -142,7 +157,9 @@ class Phase5AnalyticsAndSeederTest {
 
     @Test
     fun seederAndAnalyticsViewModel_populateTrendsProjectionsShortfallAndZeroLoggedEdgeCase() = runTest {
-        assertTrue(BuildConfig.DEBUG)
+        if (!BuildConfig.DEBUG) {
+            assertNull(defaultBuildSeeder.seed30DaysSampleData())
+        }
 
         val firstSeed = seeder.seed30DaysSampleData()
         assertNotNull(firstSeed)

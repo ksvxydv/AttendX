@@ -74,6 +74,7 @@ import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
+import io.github.ksvxydv.attendx.BuildConfig
 import io.github.ksvxydv.attendx.domain.AttendanceStanding
 import io.github.ksvxydv.attendx.domain.AttendanceTrendPoint
 import io.github.ksvxydv.attendx.domain.ProjectionSummary
@@ -199,7 +200,11 @@ private fun AnalyticsEmptySubjectsState(modifier: Modifier = Modifier) {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Add subjects and log classes (or seed sample data in Settings on debug builds) to see attendance trends and semester-end projections.",
+                    text = if (BuildConfig.DEBUG) {
+                        "Add subjects and log classes (or seed sample data in Settings on debug builds) to see attendance trends and semester-end projections."
+                    } else {
+                        "Add subjects and log classes to see attendance trends and semester-end projections."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
