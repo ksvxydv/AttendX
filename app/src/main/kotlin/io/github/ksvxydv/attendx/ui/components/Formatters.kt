@@ -55,7 +55,13 @@ object AttendXFormatters {
     fun componentLabel(type: ComponentType): String = when (type) {
         ComponentType.LECTURE -> "Lecture"
         ComponentType.TUTORIAL -> "Tutorial"
-        ComponentType.LAB -> "Lab"
+        ComponentType.LAB -> "Practical"
+    }
+
+    fun componentShortLabel(type: ComponentType): String = when (type) {
+        ComponentType.LECTURE -> "L"
+        ComponentType.TUTORIAL -> "T"
+        ComponentType.LAB -> "P"
     }
 
     fun statusLabel(status: AttendanceStatus): String = when (status) {
@@ -73,7 +79,7 @@ object AttendXFormatters {
 
     fun excusedPolicyDescription(policy: ExcusedPolicy): String = when (policy) {
         ExcusedPolicy.EXCLUDE -> "Medical/duty leave does not affect your percentage."
-        ExcusedPolicy.COUNT_AS_PRESENT -> "Medical/duty leave adds to attended units."
+        ExcusedPolicy.COUNT_AS_PRESENT -> "Medical/duty leave adds to attended classes."
         ExcusedPolicy.COUNT_AS_ABSENT -> "Medical/duty leave counts against attendance."
     }
 

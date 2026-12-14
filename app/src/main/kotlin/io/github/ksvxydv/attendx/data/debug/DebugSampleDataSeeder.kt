@@ -156,7 +156,7 @@ class DebugSampleDataSeeder internal constructor(
         )
 
         val slots = listOf(
-            // Algorithms: Mon/Wed/Fri Lecture (1u) + Thu Lab (2u) -> Safe / On track
+            // Algorithms: Mon/Wed/Fri Lecture + Thu Practical -> Safe / On track
             TimetableSlot(
                 id = "sample-slot-algo-mon",
                 subjectId = SUB_ALGO_ID,
@@ -197,7 +197,7 @@ class DebugSampleDataSeeder internal constructor(
                 id = "sample-slot-algo-thu-lab",
                 subjectId = SUB_ALGO_ID,
                 componentType = ComponentType.LAB,
-                units = 2,
+                units = 1,
                 dayOfWeek = DayOfWeek.THURSDAY.value,
                 startTimeMinutes = 840,
                 endTimeMinutes = 960,
@@ -205,7 +205,7 @@ class DebugSampleDataSeeder internal constructor(
                 effectiveFromEpochDay = startDay,
                 updatedAt = now,
             ),
-            // Operating Systems: Tue/Thu Lecture (1u) + Mon Lab (2u) -> Behind target, recoverable
+            // Operating Systems: Tue/Thu Lecture + Mon Practical -> Behind target, recoverable
             TimetableSlot(
                 id = "sample-slot-os-tue",
                 subjectId = SUB_OS_ID,
@@ -234,7 +234,7 @@ class DebugSampleDataSeeder internal constructor(
                 id = "sample-slot-os-mon-lab",
                 subjectId = SUB_OS_ID,
                 componentType = ComponentType.LAB,
-                units = 2,
+                units = 1,
                 dayOfWeek = DayOfWeek.MONDAY.value,
                 startTimeMinutes = 900,
                 endTimeMinutes = 1020,
@@ -324,7 +324,7 @@ class DebugSampleDataSeeder internal constructor(
                     else -> AttendanceStatus.PRESENT
                 }
                 SUB_OS_ID -> when {
-                    seq in listOf(1, 2, 4, 6, 8) -> AttendanceStatus.ABSENT
+                    seq in listOf(1, 2, 4, 6) -> AttendanceStatus.ABSENT
                     seq == 7 -> AttendanceStatus.CANCELLED
                     else -> AttendanceStatus.PRESENT
                 }

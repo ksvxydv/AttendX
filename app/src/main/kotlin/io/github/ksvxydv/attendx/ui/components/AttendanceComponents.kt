@@ -6,26 +6,27 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
@@ -57,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -65,22 +67,101 @@ import io.github.ksvxydv.attendx.domain.AttendanceStanding
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
 import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.Subject
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 
 /** Curated high-contrast subject accent colors persisted as ARGB longs. */
 val SubjectColorPalette: List<Long> = listOf(
-    0xFF00506E,
-    0xFF00796B,
+    0xFF38BDF8,
+    0xFF6366F1,
+    0xFF8B7BFF,
+    0xFF34D399,
     0xFF2E7D32,
-    0xFF558B2F,
+    0xFF0288D1,
+    0xFFEE3028,
     0xFFEF6C00,
     0xFFD84315,
-    0xFFC62828,
     0xFFAD1457,
     0xFF6A1B9A,
-    0xFF4527A0,
-    0xFF283593,
-    0xFF1565C0,
+    0xFF0F1011,
 )
+
+/**
+ * Translucent cosmic glass card (Dark Mode) / Cosmos Studio architectural frame (Light Mode).
+ * Uses `8.dp` (`rounded.md`), subtle `1.dp` border, and `20.dp` inner padding from `design.md`.
+ */
+@Composable
+fun StripeCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = AttendXThemeTokens.colors.cardBackground,
+    borderColor: Color? = null,
+    contentPadding: PaddingValues = PaddingValues(20.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val extColors = AttendXThemeTokens.colors
+    val borderStroke = if (borderColor != null) {
+        BorderStroke(1.dp, borderColor)
+    } else if (extColors.isDark) {
+        BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.14f),
+                    Color.White.copy(alpha = 0.09f),
+                ),
+            ),
+        )
+    } else {
+        BorderStroke(1.dp, extColors.border)
+    }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = containerColor,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = borderStroke,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+/** Compact L / T / P component chip, appending a multiplier only when count > 1. */
+@Composable
+fun ComponentShortBadge(
+    componentType: ComponentType,
+    count: Int = 1,
+    modifier: Modifier = Modifier,
+) {
+    val extColors = AttendXThemeTokens.colors
+    val label = buildString {
+        append(AttendXFormatters.componentShortLabel(componentType))
+        if (count > 1) {
+            append(" · ×$count")
+        }
+    }
+    Surface(
+        modifier = modifier,
+        shape = CircleShape,
+        color = extColors.subtleSurface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, extColors.border),
+    ) {
+        Text(
+            text = label,
+            style = AttendXMetricText.Code,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+        )
+    }
+}
 
 /**
  * Shared 4-pill status selector for marking or clearing an attendance occurrence.
@@ -94,24 +175,27 @@ fun AttendanceStatusPills(
     onClearStatus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val statusColors = AttendXThemeTokens.statusColors
+    val extColors = AttendXThemeTokens.colors
+
     FlowRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         AttendanceStatus.entries.forEach { status ->
             val isSelected = selectedStatus == status
             val selectedContainerColor = when (status) {
-                AttendanceStatus.PRESENT -> MaterialTheme.colorScheme.primaryContainer
-                AttendanceStatus.ABSENT -> MaterialTheme.colorScheme.errorContainer
-                AttendanceStatus.CANCELLED -> MaterialTheme.colorScheme.surfaceVariant
-                AttendanceStatus.EXCUSED -> MaterialTheme.colorScheme.tertiaryContainer
+                AttendanceStatus.PRESENT -> statusColors.presentFill
+                AttendanceStatus.ABSENT -> statusColors.absentFill
+                AttendanceStatus.CANCELLED -> statusColors.cancelledFill
+                AttendanceStatus.EXCUSED -> statusColors.excusedFill
             }
             val selectedLabelColor = when (status) {
-                AttendanceStatus.PRESENT -> MaterialTheme.colorScheme.onPrimaryContainer
-                AttendanceStatus.ABSENT -> MaterialTheme.colorScheme.onErrorContainer
-                AttendanceStatus.CANCELLED -> MaterialTheme.colorScheme.onSurfaceVariant
-                AttendanceStatus.EXCUSED -> MaterialTheme.colorScheme.onTertiaryContainer
+                AttendanceStatus.PRESENT -> statusColors.onPresentFilled
+                AttendanceStatus.ABSENT -> statusColors.onAbsentFilled
+                AttendanceStatus.CANCELLED -> statusColors.onCancelledFilled
+                AttendanceStatus.EXCUSED -> statusColors.onExcusedFilled
             }
 
             FilterChip(
@@ -119,24 +203,33 @@ fun AttendanceStatusPills(
                 onClick = {
                     if (isSelected) onClearStatus() else onSelectStatus(status)
                 },
+                shape = CircleShape,
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = isSelected,
+                    borderColor = extColors.border,
+                    selectedBorderColor = selectedContainerColor,
+                ),
                 label = {
                     Text(
                         text = AttendXFormatters.statusLabel(status),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                     )
                 },
                 leadingIcon = if (isSelected) {
                     {
                         Icon(
-                            imageVector = Icons.Outlined.Check,
+                            imageVector = AttendXIcons.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 } else {
                     null
                 },
                 colors = FilterChipDefaults.filterChipColors(
+                    containerColor = extColors.subtleSurface,
+                    labelColor = MaterialTheme.colorScheme.onSurface,
                     selectedContainerColor = selectedContainerColor,
                     selectedLabelColor = selectedLabelColor,
                     selectedLeadingIconColor = selectedLabelColor,
@@ -153,48 +246,59 @@ fun AttendanceStatusPills(
 fun StandingBadge(
     standing: AttendanceStanding,
     modifier: Modifier = Modifier,
+    onDarkHero: Boolean = false,
 ) {
+    val statusColors = AttendXThemeTokens.statusColors
+    val extColors = AttendXThemeTokens.colors
+
     val (label, containerColor, contentColor) = when (standing) {
         is AttendanceStanding.Safe -> {
             val text = if (standing.canSkipUnits > 0L) {
-                "Safe · skip ${standing.canSkipUnits}u"
+                "Safe · can skip ${standing.canSkipUnits}"
             } else {
                 "On track · 0 skip"
             }
-            Triple(
-                text,
-                MaterialTheme.colorScheme.secondaryContainer,
-                MaterialTheme.colorScheme.onSecondaryContainer,
-            )
+            if (onDarkHero && !extColors.isDark) {
+                Triple(text, Color(0x3310B981), Color(0xFF6EE7B7))
+            } else {
+                Triple(text, statusColors.presentSoftContainer, statusColors.onPresentSoft)
+            }
         }
-        is AttendanceStanding.MustAttend -> Triple(
-            "Attend next ${standing.mustAttendUnits}u",
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
-        AttendanceStanding.ImpossibleToRecover -> Triple(
-            "Target unreachable",
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-        )
-        AttendanceStanding.NoClasses -> Triple(
-            "No classes",
-            MaterialTheme.colorScheme.surfaceVariant,
-            MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        is AttendanceStanding.MustAttend -> {
+            val text = "Attend next ${standing.mustAttendUnits}"
+            if (onDarkHero && !extColors.isDark) {
+                Triple(text, Color(0x33EE3028), Color(0xFFFF8A80))
+            } else {
+                Triple(text, statusColors.absentSoftContainer, statusColors.onAbsentSoft)
+            }
+        }
+        AttendanceStanding.ImpossibleToRecover -> {
+            if (onDarkHero && !extColors.isDark) {
+                Triple("Target unreachable", Color(0x33EE3028), Color(0xFFFF8A80))
+            } else {
+                Triple("Target unreachable", statusColors.absentSoftContainer, statusColors.onAbsentSoft)
+            }
+        }
+        AttendanceStanding.NoClasses -> {
+            if (onDarkHero && !extColors.isDark) {
+                Triple("No classes", Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.72f))
+            } else {
+                Triple("No classes", extColors.subtleSurface, extColors.muted)
+            }
+        }
     }
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.28f)),
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = AttendXMetricText.Code,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
 }
@@ -223,10 +327,12 @@ fun ExtraClassBottomSheet(
     var units by remember { mutableIntStateOf(ComponentType.LECTURE.defaultUnits) }
     var status by remember { mutableStateOf(AttendanceStatus.PRESENT) }
     var note by remember { mutableStateOf("") }
+    val extColors = AttendXThemeTokens.colors
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
     ) {
         Column(
             modifier = Modifier
@@ -238,12 +344,12 @@ fun ExtraClassBottomSheet(
         ) {
             Text(
                 text = "Add Extra Class",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
             )
             Text(
                 text = AttendXFormatters.formatWeekdayDate(epochDay),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = extColors.muted,
             )
 
             if (subjects.isEmpty()) {
@@ -252,7 +358,13 @@ fun ExtraClassBottomSheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp),
+                ) {
                     Text("Close")
                 }
             } else {
@@ -264,6 +376,7 @@ fun ExtraClassBottomSheet(
                         value = selectedSubject?.name.orEmpty(),
                         onValueChange = {},
                         readOnly = true,
+                        shape = RoundedCornerShape(8.dp),
                         label = { Text("Subject") },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectMenuExpanded)
@@ -303,7 +416,7 @@ fun ExtraClassBottomSheet(
 
                 Text(
                     text = "Component",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ComponentType.entries.forEach { type ->
@@ -313,6 +426,7 @@ fun ExtraClassBottomSheet(
                                 componentType = type
                                 units = type.defaultUnits
                             },
+                            shape = CircleShape,
                             label = { Text(AttendXFormatters.componentLabel(type)) },
                         )
                     }
@@ -324,7 +438,7 @@ fun ExtraClassBottomSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "Units",
+                        text = "Classes",
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -332,22 +446,22 @@ fun ExtraClassBottomSheet(
                             onClick = { if (units > 1) units-- },
                             enabled = units > 1,
                         ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = "Decrease units")
+                            Icon(AttendXIcons.Minus, contentDescription = "Decrease classes")
                         }
                         Text(
                             text = "$units",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = AttendXMetricText.Title,
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                         IconButton(onClick = { if (units < 10) units++ }) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Increase units")
+                            Icon(AttendXIcons.Plus, contentDescription = "Increase classes")
                         }
                     }
                 }
 
                 Text(
                     text = "Status",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelMedium,
                 )
                 AttendanceStatusPills(
                     selectedStatus = status,
@@ -358,6 +472,7 @@ fun ExtraClassBottomSheet(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
+                    shape = RoundedCornerShape(8.dp),
                     label = { Text("Note (optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -369,9 +484,16 @@ fun ExtraClassBottomSheet(
                 ) {
                     OutlinedButton(
                         onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Cancel")
+                        Text("Cancel", style = MaterialTheme.typography.labelLarge)
                     }
                     Button(
                         onClick = {
@@ -385,9 +507,12 @@ fun ExtraClassBottomSheet(
                             )
                         },
                         enabled = selectedSubject != null,
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Save Class")
+                        Text("Save Class", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
@@ -473,7 +598,7 @@ fun AttendXTimePickerDialog(
     )
 }
 
-/** Clickable date summary field for forms. */
+/** Clickable date summary field for forms using 8dp radius and 1dp subtle border. */
 @Composable
 fun DatePickerField(
     label: String,
@@ -481,24 +606,26 @@ fun DatePickerField(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extColors = AttendXThemeTokens.colors
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, extColors.border),
+        color = extColors.subtleSurface,
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = extColors.muted,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = AttendXFormatters.formatEpochDay(epochDay),
-                style = MaterialTheme.typography.bodyLarge,
+                style = AttendXMetricText.Body,
             )
         }
     }
@@ -521,6 +648,7 @@ fun IntegerOutlinedField(
                 onValueChange(raw)
             }
         },
+        shape = RoundedCornerShape(8.dp),
         label = { Text(label) },
         singleLine = true,
         isError = isError,

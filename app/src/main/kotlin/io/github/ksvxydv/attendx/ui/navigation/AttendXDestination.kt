@@ -1,19 +1,9 @@
 package io.github.ksvxydv.attendx.ui.navigation
 
 import androidx.annotation.StringRes
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Today
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Today
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ksvxydv.attendx.R
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
 
 /** Navigation route constants and top-level tab definitions for AttendX. */
 object AttendXRoutes {
@@ -50,31 +40,31 @@ enum class TopLevelTab(
     Today(
         route = AttendXRoutes.TODAY,
         labelRes = R.string.nav_today,
-        selectedIcon = Icons.Filled.Today,
-        unselectedIcon = Icons.Outlined.Today,
+        selectedIcon = AttendXIcons.TodaySelected,
+        unselectedIcon = AttendXIcons.TodayOutlined,
     ),
     Subjects(
         route = AttendXRoutes.SUBJECTS,
         labelRes = R.string.nav_subjects,
-        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
-        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
+        selectedIcon = AttendXIcons.SubjectsSelected,
+        unselectedIcon = AttendXIcons.SubjectsOutlined,
     ),
     Timetable(
         route = AttendXRoutes.TIMETABLE,
         labelRes = R.string.nav_timetable,
-        selectedIcon = Icons.Filled.Schedule,
-        unselectedIcon = Icons.Outlined.Schedule,
+        selectedIcon = AttendXIcons.TimetableSelected,
+        unselectedIcon = AttendXIcons.TimetableOutlined,
     ),
     Calendar(
         route = AttendXRoutes.CALENDAR,
         labelRes = R.string.nav_calendar,
-        selectedIcon = Icons.Filled.CalendarMonth,
-        unselectedIcon = Icons.Outlined.CalendarMonth,
+        selectedIcon = AttendXIcons.CalendarSelected,
+        unselectedIcon = AttendXIcons.CalendarOutlined,
     ),
     Analytics(
         route = AttendXRoutes.ANALYTICS,
         labelRes = R.string.nav_analytics,
-        selectedIcon = Icons.Filled.Insights,
-        unselectedIcon = Icons.Outlined.Insights,
+        selectedIcon = AttendXIcons.AnalyticsSelected,
+        unselectedIcon = AttendXIcons.AnalyticsOutlined,
     ),
 }

@@ -12,6 +12,7 @@ import io.github.ksvxydv.attendx.data.backup.BackupSummary
 import io.github.ksvxydv.attendx.data.debug.DebugSampleDataSeeder
 import io.github.ksvxydv.attendx.data.preferences.ReminderPreferences
 import io.github.ksvxydv.attendx.data.preferences.SettingsPreferences
+import io.github.ksvxydv.attendx.data.preferences.ThemeMode
 import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
 import io.github.ksvxydv.attendx.platform.alarm.AlarmScheduler
 import io.github.ksvxydv.attendx.platform.alarm.ScheduledAlarmInfo
@@ -49,6 +50,7 @@ data class SettingsUiState(
     val remindersEnabled: Boolean = true,
     val exactAlarmEnabled: Boolean = true,
     val notificationPromptShown: Boolean = false,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val requiresNotificationRuntimePermission: Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
     val hasNotificationPermission: Boolean = true,
@@ -103,6 +105,7 @@ class SettingsViewModel @Inject constructor(
             remindersEnabled = prefs.remindersEnabled,
             exactAlarmEnabled = prefs.exactAlarmEnabled,
             notificationPromptShown = prefs.notificationPromptShown,
+            themeMode = prefs.themeMode,
             hasNotificationPermission = system.hasNotificationPermission,
             areNotificationsAllowed = system.areNotificationsAllowed,
             canScheduleExactAlarms = system.canScheduleExactAlarms,
@@ -164,6 +167,12 @@ class SettingsViewModel @Inject constructor(
     fun markNotificationPromptShown() {
         viewModelScope.launch {
             settingsPreferences.markNotificationPromptShown()
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            settingsPreferences.setThemeMode(mode)
         }
     }
 

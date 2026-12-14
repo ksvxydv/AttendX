@@ -3,7 +3,7 @@ package io.github.ksvxydv.attendx.ui.today
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,18 +20,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BeachAccess
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.VideoCall
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,8 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,13 +57,20 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ksvxydv.attendx.domain.AttendanceSummary
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
+import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
+import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
+import io.github.ksvxydv.attendx.ui.components.CosmicHeroPanel
+import io.github.ksvxydv.attendx.ui.components.CosmicOrbitalRing
 import io.github.ksvxydv.attendx.ui.components.ExtraClassBottomSheet
 import io.github.ksvxydv.attendx.ui.components.StandingBadge
+import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import kotlinx.coroutines.launch
 
-/** Today Dashboard showing overall ring, catch-up banner, today's slots, and extra classes. */
+/** Today Dashboard showing cosmic orbital attendance hero, catch-up banner, contextual visuals, and classes. */
 @Composable
 fun TodayScreen(
     modifier: Modifier = Modifier,
@@ -100,13 +102,22 @@ fun TodayScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (uiState.activeSemester != null && uiState.subjects.isNotEmpty()) {
                 ExtendedFloatingActionButton(
                     onClick = { showExtraClassSheet = true },
-                    icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                    text = { Text("Extra Class") },
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                    ),
+                    icon = { Icon(AttendXIcons.AddExtraClass, contentDescription = null) },
+                    text = { Text("Extra Class", style = MaterialTheme.typography.labelLarge) },
                 )
             }
         },
@@ -123,15 +134,39 @@ fun TodayScreen(
             return@Scaffold
         }
 
+        val hasClassesToday = uiState.todaySlots.isNotEmpty() || uiState.todayExtraClasses.isNotEmpty()
+        val allScheduledMarked = uiState.todaySlots.all { it.record != null }
+        val todayStatuses = uiState.todaySlots.mapNotNull { it.record?.status } +
+            uiState.todayExtraClasses.map { it.record.status }
+
+        val contextualIllustration = when {
+            !hasClassesToday -> TodayIllustrationState.NO_CLASSES
+            allScheduledMarked && todayStatuses.isNotEmpty() &&
+                todayStatuses.all { it == AttendanceStatus.CANCELLED } ->
+                TodayIllustrationState.ALL_CANCELLED
+            allScheduledMarked && todayStatuses.isNotEmpty() &&
+                todayStatuses.none { it == AttendanceStatus.ABSENT } &&
+                todayStatuses.any {
+                    it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
+                } -> TodayIllustrationState.ALL_ATTENDED
+            allScheduledMarked && todayStatuses.isNotEmpty() &&
+                todayStatuses.none {
+                    it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
+                } &&
+                todayStatuses.any { it == AttendanceStatus.ABSENT } ->
+                TodayIllustrationState.ALL_MISSED
+            else -> null
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "overall_ring") {
-                OverallSummaryCard(
+                OverallSummaryHeroCard(
                     todayEpochDay = uiState.todayEpochDay,
                     summary = uiState.overallSummary,
                     ringProgressFraction = uiState.ringProgressFraction,
@@ -149,23 +184,25 @@ fun TodayScreen(
 
             uiState.todayHoliday?.let { holiday ->
                 item(key = "holiday_banner") {
+                    val extColors = AttendXThemeTokens.colors
+                    val statusColors = AttendXThemeTokens.statusColors
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                        color = statusColors.cancelledSoftContainer,
+                        contentColor = statusColors.onCancelledSoft,
+                        border = BorderStroke(1.dp, extColors.cyanHighlight.copy(alpha = 0.3f)),
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Icon(Icons.Outlined.BeachAccess, contentDescription = null)
+                            Icon(AttendXIcons.Holiday, contentDescription = null)
                             Column {
                                 Text(
                                     text = "Holiday: ${holiday.label}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                 )
                                 Text(
                                     text = "Regular classes are excluded today.",
@@ -178,36 +215,46 @@ fun TodayScreen(
             }
 
             item(key = "today_header") {
-                Text(
-                    text = "Today's Schedule",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-            }
-
-            if (uiState.todaySlots.isEmpty() && uiState.todayExtraClasses.isEmpty()) {
-                item(key = "empty_today") {
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Text(
+                        text = "Today's Schedule",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (hasClassesToday) {
+                        val totalToday = uiState.todaySlots.size + uiState.todayExtraClasses.size
                         Text(
-                            text = when {
-                                uiState.subjects.isEmpty() ->
-                                    "Add subjects and timetable slots to see your daily classes here."
-                                uiState.todayHoliday != null ->
-                                    "Enjoy your holiday! Use Extra Class if you attended a makeup session."
-                                else ->
-                                    "No scheduled classes today. Tap Extra Class to log an unscheduled session."
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp),
+                            text = "$totalToday ${if (totalToday == 1) "session" else "sessions"}",
+                            style = AttendXMetricText.Code,
+                            color = AttendXThemeTokens.colors.muted,
                         )
                     }
                 }
-            } else {
+            }
+
+            if (contextualIllustration != null) {
+                item(key = "today_contextual_illustration") {
+                    val subtitleOverride = when {
+                        contextualIllustration == TodayIllustrationState.NO_CLASSES && uiState.subjects.isEmpty() ->
+                            "Add subjects and timetable slots to see your daily classes."
+                        contextualIllustration == TodayIllustrationState.NO_CLASSES && uiState.todayHoliday != null ->
+                            "Enjoy your holiday! Use Extra Class for makeup sessions."
+                        else -> null
+                    }
+                    TodayContextualIllustrationCard(
+                        state = contextualIllustration,
+                        subtitleOverride = subtitleOverride,
+                    )
+                }
+            }
+
+            if (hasClassesToday) {
                 items(
                     items = uiState.todaySlots,
                     key = { it.slot.id },
@@ -243,7 +290,7 @@ fun TodayScreen(
             }
 
             item(key = "fab_spacer") {
-                Spacer(modifier = Modifier.height(72.dp))
+                Spacer(modifier = Modifier.height(84.dp))
             }
         }
     }
@@ -278,80 +325,72 @@ fun TodayScreen(
 }
 
 @Composable
-private fun OverallSummaryCard(
+private fun OverallSummaryHeroCard(
     todayEpochDay: Long,
     summary: AttendanceSummary,
     ringProgressFraction: Float,
 ) {
-    val ringTrackColor = MaterialTheme.colorScheme.surfaceVariant
-    val ringActiveColor = if (summary.isOnTrack) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.error
-    }
+    val extColors = AttendXThemeTokens.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    CosmicHeroPanel {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Box(
-                modifier = Modifier.size(96.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidth = 10.dp.toPx()
-                    drawArc(
-                        color = ringTrackColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                    drawArc(
-                        color = ringActiveColor,
-                        startAngle = -90f,
-                        sweepAngle = 360f * ringProgressFraction,
-                        useCenter = false,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
-                    )
-                }
-                Text(
-                    text = AttendXFormatters.formatPercentFromHundredths(summary.percentageHundredths),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            CosmicOrbitalRing(
+                percentageText = AttendXFormatters.formatPercentFromHundredths(summary.percentageHundredths),
+                progressFraction = ringProgressFraction,
+                isOnTrack = summary.isOnTrack,
+                targetPercent = summary.targetPercent,
+                ringSize = 112.dp,
+                textStyle = AttendXMetricText.Title,
+            )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 Text(
                     text = AttendXFormatters.formatWeekdayDate(todayEpochDay),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extColors.heroMuted,
                 )
                 Text(
-                    text = "${summary.presentUnits} / ${summary.totalCountedUnits} units attended",
+                    text = "${summary.presentUnits} / ${summary.totalCountedUnits} classes attended",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    color = extColors.heroContent,
                 )
                 Text(
-                    text = "Target ${summary.targetPercent}%" +
-                        if (summary.excusedUnits > 0L) " · ${summary.excusedUnits}u excused" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = buildString {
+                        append("${summary.presentUnits} attended · ${summary.absentUnits} missed")
+                        if (summary.excusedUnits > 0L) {
+                            append(" · ${summary.excusedUnits} excused")
+                        }
+                    },
+                    style = AttendXMetricText.Code,
+                    color = extColors.heroMuted,
                 )
-                StandingBadge(standing = summary.standing)
+                AttendanceEligibilityBar(
+                    progressFraction = ringProgressFraction,
+                    targetPercent = summary.targetPercent,
+                    isOnTrack = summary.isOnTrack,
+                    onDarkSurface = true,
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StandingBadge(
+                        standing = summary.standing,
+                        onDarkHero = true,
+                    )
+                    Text(
+                        text = "Target ${summary.targetPercent}%",
+                        style = AttendXMetricText.Code,
+                        color = extColors.heroMuted,
+                    )
+                }
             }
         }
     }
@@ -362,29 +401,30 @@ private fun CatchUpBannerCard(
     count: Int,
     onClick: () -> Unit,
 ) {
+    val statusColors = AttendXThemeTokens.statusColors
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(8.dp),
+        color = statusColors.absentSoftContainer,
+        contentColor = statusColors.onAbsentSoft,
+        border = BorderStroke(1.dp, statusColors.absentAccent.copy(alpha = 0.35f)),
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                imageVector = Icons.Outlined.NotificationsActive,
+                imageVector = AttendXIcons.SignalPulse,
                 contentDescription = null,
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "$count unmarked past ${if (count == 1) "class" else "classes"}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
                     text = "Tap to catch up and keep your stats accurate.",
@@ -393,8 +433,8 @@ private fun CatchUpBannerCard(
             }
             Text(
                 text = "Review",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
             )
         }
     }
@@ -409,55 +449,70 @@ private fun TodaySlotCard(
 ) {
     val slot = item.slot
     val subject = item.subject
+    val extColors = AttendXThemeTokens.colors
+    val statusColors = AttendXThemeTokens.statusColors
+    val subjectFraction = (item.subjectSummary.percentageHundredths ?: 0) / 10_000f
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    StripeCard {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .width(6.dp)
+                        .width(4.dp)
                         .height(44.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(Color(subject.colorArgb)),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
                         text = subject.name,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    val meta = buildList {
-                        add("${AttendXFormatters.componentLabel(slot.componentType)} · ${slot.units}u")
-                        add(AttendXFormatters.formatTimeRange(slot.startTimeMinutes, slot.endTimeMinutes))
-                        slot.roomNumber?.let { add(it) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ComponentShortBadge(
+                            componentType = slot.componentType,
+                            count = slot.units,
+                        )
+                        val timeAndRoom = buildList {
+                            add(AttendXFormatters.formatTimeRange(slot.startTimeMinutes, slot.endTimeMinutes))
+                            slot.roomNumber?.let { add(it) }
+                        }.joinToString(" · ")
+                        Text(
+                            text = timeAndRoom,
+                            style = AttendXMetricText.Code,
+                            color = extColors.muted,
+                        )
                     }
-                    Text(
-                        text = meta.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 Text(
                     text = AttendXFormatters.formatPercentFromHundredths(item.subjectSummary.percentageHundredths),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = AttendXMetricText.Title,
                     color = if (item.subjectSummary.isOnTrack) {
-                        MaterialTheme.colorScheme.primary
+                        statusColors.onPresentSoft
                     } else {
-                        MaterialTheme.colorScheme.error
+                        statusColors.onAbsentSoft
                     },
+                )
+            }
+
+            if (item.subjectSummary.totalCountedUnits > 0L) {
+                AttendanceEligibilityBar(
+                    progressFraction = subjectFraction,
+                    targetPercent = item.subjectSummary.targetPercent,
+                    isOnTrack = item.subjectSummary.isOnTrack,
                 )
             }
 
@@ -470,17 +525,19 @@ private fun TodaySlotCard(
                 if (onJoinMeeting != null) {
                     OutlinedButton(
                         onClick = onJoinMeeting,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.VideoCall,
+                            imageVector = AttendXIcons.JoinMeeting,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Join Meeting",
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                         )
                     }
                 }
@@ -503,48 +560,53 @@ private fun TodayExtraClassCard(
 ) {
     val record = item.record
     val subject = item.subject
+    val extColors = AttendXThemeTokens.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    StripeCard {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .width(6.dp)
+                        .width(4.dp)
                         .height(40.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(Color(subject.colorArgb)),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
                         text = "${subject.name} (Extra)",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    val subtitle = buildString {
-                        append("${AttendXFormatters.componentLabel(record.componentType)} · ${record.unitsSnapshot}u")
-                        record.note?.let { append(" · $it") }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ComponentShortBadge(
+                            componentType = record.componentType,
+                            count = record.unitsSnapshot,
+                        )
+                        record.note?.let { note ->
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = extColors.muted,
+                            )
+                        }
                     }
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
+                        imageVector = AttendXIcons.Delete,
                         contentDescription = "Delete extra class",
                         tint = MaterialTheme.colorScheme.error,
                     )
@@ -570,61 +632,63 @@ private fun CatchUpBottomSheet(
     onMark: (UnmarkedPastOccurrenceItem, AttendanceStatus) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extColors = AttendXThemeTokens.colors
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = "Unmarked Past Classes (${items.size})",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
             )
             if (items.isEmpty()) {
                 Text(
                     text = "You're all caught up!",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
             } else {
                 LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {
                     items(
                         items = items,
                         key = { "${it.slot.id}_${it.epochDay}" },
                     ) { item ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                            ),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
+                        StripeCard(contentPadding = PaddingValues(16.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "${AttendXFormatters.formatWeekdayDate(item.epochDay)} · ${item.subject.name}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                 )
-                                Text(
-                                    text = "${AttendXFormatters.componentLabel(item.slot.componentType)} · ${item.slot.units}u · ${
-                                        AttendXFormatters.formatTimeRange(
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ComponentShortBadge(
+                                        componentType = item.slot.componentType,
+                                        count = item.slot.units,
+                                    )
+                                    Text(
+                                        text = AttendXFormatters.formatTimeRange(
                                             item.slot.startTimeMinutes,
                                             item.slot.endTimeMinutes,
-                                        )
-                                    }",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                        ),
+                                        style = AttendXMetricText.Code,
+                                        color = extColors.muted,
+                                    )
+                                }
                                 AttendanceStatusPills(
                                     selectedStatus = null,
                                     onSelectStatus = { status -> onMark(item, status) },

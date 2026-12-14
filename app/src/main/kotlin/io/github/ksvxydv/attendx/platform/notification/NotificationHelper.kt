@@ -102,7 +102,7 @@ class NotificationHelper @Inject constructor(
         val componentLabel = when (slot.componentType) {
             ComponentType.LECTURE -> "Lecture"
             ComponentType.TUTORIAL -> "Tutorial"
-            ComponentType.LAB -> "Lab"
+            ComponentType.LAB -> "Practical"
         }
         val timeRange = "${formatTime(slot.startTimeMinutes)} – ${formatTime(slot.endTimeMinutes)}"
         val roomSuffix = slot.roomNumber?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()

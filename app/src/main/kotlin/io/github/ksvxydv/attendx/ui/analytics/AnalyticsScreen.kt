@@ -1,5 +1,6 @@
 package io.github.ksvxydv.attendx.ui.analytics
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +20,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ShowChart
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EventBusy
-import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -75,12 +68,17 @@ import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
 import io.github.ksvxydv.attendx.BuildConfig
-import io.github.ksvxydv.attendx.domain.AttendanceStanding
 import io.github.ksvxydv.attendx.domain.AttendanceTrendPoint
 import io.github.ksvxydv.attendx.domain.ProjectionSummary
 import io.github.ksvxydv.attendx.domain.TrendGranularity
+import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.CosmicHeroPanel
 import io.github.ksvxydv.attendx.ui.components.StandingBadge
+import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 
 /** Analytics screen showing Vico attendance trend charts and ProjectionEngine semester-end forecasts. */
 @Composable
@@ -128,6 +126,7 @@ fun AnalyticsScreen(
                     FilterChip(
                         selected = isSelected,
                         onClick = { viewModel.selectSubject(item.subject.id) },
+                        shape = CircleShape,
                         leadingIcon = {
                             Box(
                                 modifier = Modifier
@@ -139,6 +138,7 @@ fun AnalyticsScreen(
                         label = {
                             Text(
                                 text = "${item.subject.code ?: item.subject.name} · $pctText",
+                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -178,18 +178,14 @@ private fun AnalyticsEmptySubjectsState(modifier: Modifier = Modifier) {
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Card(
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
+        StripeCard {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Insights,
+                    imageVector = AttendXIcons.AnalyticsOutlined,
                     contentDescription = null,
                     modifier = Modifier.size(44.dp),
                     tint = MaterialTheme.colorScheme.primary,
@@ -197,7 +193,6 @@ private fun AnalyticsEmptySubjectsState(modifier: Modifier = Modifier) {
                 Text(
                     text = "No Active Subjects Yet",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = if (BuildConfig.DEBUG) {
@@ -206,7 +201,7 @@ private fun AnalyticsEmptySubjectsState(modifier: Modifier = Modifier) {
                         "Add subjects and log classes to see attendance trends and semester-end projections."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AttendXThemeTokens.colors.muted,
                 )
             }
         }
@@ -217,40 +212,49 @@ private fun AnalyticsEmptySubjectsState(modifier: Modifier = Modifier) {
 private fun OverallAnalyticsCard(uiState: AnalyticsUiState) {
     val summary = uiState.overallSummary
     val semesterName = uiState.activeSemester?.name ?: "Semester"
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f).padding(end = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+    val extColors = AttendXThemeTokens.colors
+    val progressFraction = (summary.percentageHundredths ?: 0) / 10_000f
+
+    CosmicHeroPanel {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = "$semesterName · Overall",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = AttendXFormatters.formatPercentFromHundredths(summary.percentageHundredths),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = "${summary.presentUnits}/${summary.totalCountedUnits} counted units · Target ${summary.targetPercent}%",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "$semesterName · Overall",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = extColors.heroMuted,
+                    )
+                    Text(
+                        text = AttendXFormatters.formatPercentFromHundredths(summary.percentageHundredths),
+                        style = AttendXMetricText.DigitalDisplay,
+                        color = extColors.heroContent,
+                    )
+                    Text(
+                        text = "${summary.presentUnits} attended · ${summary.absentUnits} missed · Target ${summary.targetPercent}%",
+                        style = AttendXMetricText.Code,
+                        color = extColors.heroMuted,
+                    )
+                }
+                StandingBadge(
+                    standing = summary.standing,
+                    onDarkHero = true,
                 )
             }
-            StandingBadge(standing = summary.standing)
+            AttendanceEligibilityBar(
+                progressFraction = progressFraction,
+                targetPercent = summary.targetPercent,
+                isOnTrack = summary.isOnTrack,
+                onDarkSurface = true,
+            )
         }
     }
 }
@@ -262,25 +266,20 @@ private fun SubjectTrendChartCard(
     onGranularityChange: (TrendGranularity) -> Unit,
 ) {
     val subjectColor = Color(item.subject.colorArgb)
-    val targetLineColor = MaterialTheme.colorScheme.error
+    val targetLineColor = AttendXThemeTokens.statusColors.absentAccent
+    val extColors = AttendXThemeTokens.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    StripeCard {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -294,7 +293,6 @@ private fun SubjectTrendChartCard(
                         Text(
                             text = item.subject.name,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -302,9 +300,9 @@ private fun SubjectTrendChartCard(
                             item.summary.percentageHundredths,
                         )
                         Text(
-                            text = "$pctText (${item.summary.presentUnits}/${item.summary.totalCountedUnits}u) · Target ${item.effectiveTargetPercent}%",
+                            text = "$pctText (${item.summary.presentUnits}/${item.summary.totalCountedUnits} classes) · Target ${item.effectiveTargetPercent}%",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = extColors.muted,
                         )
                     }
                 }
@@ -319,6 +317,7 @@ private fun SubjectTrendChartCard(
                         shape = SegmentedButtonDefaults.itemShape(
                             index = index,
                             count = TrendGranularity.entries.size,
+                            baseShape = RoundedCornerShape(8.dp),
                         ),
                         label = {
                             Text(
@@ -326,6 +325,7 @@ private fun SubjectTrendChartCard(
                                     TrendGranularity.WEEKLY -> "Weekly"
                                     TrendGranularity.MONTHLY -> "Monthly"
                                 },
+                                style = MaterialTheme.typography.labelMedium,
                             )
                         },
                     )
@@ -356,12 +356,12 @@ private fun SubjectTrendChartCard(
                     Text(
                         text = "Latest (${latest.label}): $latestPct",
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                     )
                     Text(
-                        text = "Period: +${latest.periodPresentUnits}u / -${latest.periodAbsentUnits}u",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "Period: +${latest.periodPresentUnits} / -${latest.periodAbsentUnits}",
+                        style = AttendXMetricText.Code,
+                        color = extColors.muted,
                     )
                 }
             }
@@ -371,10 +371,12 @@ private fun SubjectTrendChartCard(
 
 @Composable
 private fun SubjectZeroLoggedClassesBox(hasBaselineOnly: Boolean) {
+    val extColors = AttendXThemeTokens.colors
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(6.dp),
+        color = extColors.subtleSurface,
+        border = BorderStroke(1.dp, extColors.border),
     ) {
         Column(
             modifier = Modifier
@@ -384,10 +386,10 @@ private fun SubjectZeroLoggedClassesBox(hasBaselineOnly: Boolean) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.ShowChart,
+                imageVector = AttendXIcons.AnalyticsOutlined,
                 contentDescription = null,
                 modifier = Modifier.size(32.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = extColors.muted,
             )
             Text(
                 text = if (hasBaselineOnly) {
@@ -396,12 +398,11 @@ private fun SubjectZeroLoggedClassesBox(hasBaselineOnly: Boolean) {
                     "0 logged classes"
                 },
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
             )
             Text(
                 text = "Mark classes as Present or Absent in Today or Calendar to plot weekly and monthly attendance trends.",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = extColors.muted,
             )
         }
     }
@@ -446,8 +447,15 @@ private fun AttendanceTrendVicoChart(
             gapLength = 4.dp,
         ),
     )
+    val extColors = AttendXThemeTokens.colors
     val targetLabelBackground = rememberShapeComponent(
-        fill = Fill(MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.9f)),
+        fill = Fill(
+            if (extColors.isDark) {
+                extColors.heroBackground
+            } else {
+                extColors.cardBackground.copy(alpha = 0.92f)
+            },
+        ),
         shape = RoundedCornerShape(4.dp),
     )
     val targetLabelComponent = rememberTextComponent(
@@ -469,7 +477,7 @@ private fun AttendanceTrendVicoChart(
     val areaGradient = remember(subjectColor) {
         Brush.verticalGradient(
             colors = listOf(
-                subjectColor.copy(alpha = 0.28f),
+                subjectColor.copy(alpha = 0.24f),
                 subjectColor.copy(alpha = 0.02f),
             ),
         )
@@ -498,13 +506,36 @@ private fun AttendanceTrendVicoChart(
         },
     )
 
+    val axisLabelComponent = rememberTextComponent(
+        style = MaterialTheme.typography.labelSmall.copy(color = extColors.muted),
+    )
+    val axisLineComponent = rememberLineComponent(
+        fill = Fill(extColors.border),
+        thickness = 1.dp,
+    )
+    val gridLineComponent = rememberLineComponent(
+        fill = Fill(extColors.border),
+        thickness = 1.dp,
+        shape = DashedShape(
+            shape = RectangleShape,
+            dashLength = 4.dp,
+            gapLength = 4.dp,
+        ),
+    )
+
     val chart = rememberCartesianChart(
         lineLayer,
         startAxis = VerticalAxis.rememberStart(
+            label = axisLabelComponent,
+            line = axisLineComponent,
+            guideline = gridLineComponent,
             valueFormatter = yAxisFormatter,
             itemPlacer = VerticalAxis.ItemPlacer.count({ 5 }),
         ),
         bottomAxis = HorizontalAxis.rememberBottom(
+            label = axisLabelComponent,
+            line = axisLineComponent,
+            guideline = gridLineComponent,
             valueFormatter = xAxisFormatter,
             itemPlacer = HorizontalAxis.ItemPlacer.aligned(),
         ),
@@ -528,20 +559,11 @@ private fun SemesterProjectionCard(item: SubjectAnalyticsUiState) {
     val projection = item.projection
     val summary = item.summary
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+    StripeCard {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Semester-End Projection",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
 
             Row(
@@ -550,14 +572,14 @@ private fun SemesterProjectionCard(item: SubjectAnalyticsUiState) {
             ) {
                 ProjectionStatBox(
                     label = "Remaining",
-                    value = "${projection.remainingScheduledUnits}u",
+                    value = "${projection.remainingScheduledUnits}",
                     subtitle = "excl. holidays",
                     modifier = Modifier.weight(1f),
                 )
                 ProjectionStatBox(
-                    label = "Projected Total",
-                    value = "${projection.projectedTotalUnits}u",
-                    subtitle = "need ${projection.requiredPresentUnits}u",
+                    label = "Projected",
+                    value = "${projection.projectedTotalUnits}",
+                    subtitle = "need ${projection.requiredPresentUnits}",
                     modifier = Modifier.weight(1f),
                 )
                 ProjectionStatBox(
@@ -565,7 +587,7 @@ private fun SemesterProjectionCard(item: SubjectAnalyticsUiState) {
                     value = AttendXFormatters.formatPercentFromHundredths(
                         projection.maxPossiblePercentageHundredths,
                     ),
-                    subtitle = "${projection.maxPossiblePresentUnits}u max",
+                    subtitle = "${projection.maxPossiblePresentUnits} max",
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -585,31 +607,33 @@ private fun ProjectionStatBox(
     subtitle: String,
     modifier: Modifier = Modifier,
 ) {
+    val extColors = AttendXThemeTokens.colors
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(8.dp),
+        color = extColors.subtleSurface,
+        border = BorderStroke(1.dp, extColors.border),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = extColors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
+                style = AttendXMetricText.Title,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = extColors.muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -622,64 +646,68 @@ private fun ProjectionOutcomeBanner(
     hasZeroLogged: Boolean,
     projection: ProjectionSummary,
 ) {
+    val statusColors = AttendXThemeTokens.statusColors
+    val extColors = AttendXThemeTokens.colors
+
     val (icon, title, body, containerColor, contentColor) = when {
         projection.projectedTotalUnits == 0L -> OutcomeBannerStyle(
-            icon = Icons.Outlined.EventBusy,
+            icon = AttendXIcons.CancelDay,
             title = "No logged or scheduled classes",
             body = "Add timetable slots or log classes to forecast semester-end standing.",
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            containerColor = extColors.subtleSurface,
+            contentColor = extColors.muted,
         )
         !projection.canAchieveTarget -> {
             val maxPct = AttendXFormatters.formatPercentFromHundredths(
                 projection.maxPossiblePercentageHundredths,
             )
             OutcomeBannerStyle(
-                icon = Icons.Outlined.WarningAmber,
+                icon = AttendXIcons.Warning,
                 title = "Shortfall warning · Target ${projection.targetPercent}% unreachable",
-                body = "Even attending all ${projection.remainingScheduledUnits} remaining unit(s) reaches $maxPct (${projection.maxPossiblePresentUnits}/${projection.projectedTotalUnits}u; needs ${projection.requiredPresentUnits}u).",
-                containerColor = MaterialTheme.colorScheme.errorContainer,
-                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                body = "Even attending all ${projection.remainingScheduledUnits} remaining ${classWord(projection.remainingScheduledUnits)} reaches $maxPct (${projection.maxPossiblePresentUnits}/${projection.projectedTotalUnits} classes; need ${projection.requiredPresentUnits}).",
+                containerColor = statusColors.absentSoftContainer,
+                contentColor = statusColors.onAbsentSoft,
             )
         }
         hasZeroLogged -> OutcomeBannerStyle(
-            icon = Icons.Outlined.Insights,
-            title = "Fresh start · ${projection.remainingScheduledUnits}u upcoming",
-            body = "Attend at least ${projection.mustAttendRemainingUnits} of ${projection.remainingScheduledUnits} remaining unit(s) (can skip ${projection.canSkipRemainingUnits}u) to finish at ${projection.targetPercent}%+.",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            icon = AttendXIcons.AnalyticsOutlined,
+            title = "Fresh start · ${projection.remainingScheduledUnits} upcoming",
+            body = "Attend at least ${projection.mustAttendRemainingUnits} of ${projection.remainingScheduledUnits} remaining ${classWord(projection.remainingScheduledUnits)} (can skip ${projection.canSkipRemainingUnits}) to finish at ${projection.targetPercent}%+.",
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         )
         projection.canSkipRemainingUnits > 0L -> OutcomeBannerStyle(
-            icon = Icons.Outlined.CheckCircle,
-            title = "Can skip ${projection.canSkipRemainingUnits} more unit(s)",
-            body = "Attend ${projection.mustAttendRemainingUnits} of ${projection.remainingScheduledUnits} remaining unit(s) to finish at ${projection.targetPercent}%+.",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            icon = AttendXIcons.CheckCircle,
+            title = "Can skip ${projection.canSkipRemainingUnits} more ${classWord(projection.canSkipRemainingUnits)}",
+            body = "Attend ${projection.mustAttendRemainingUnits} of ${projection.remainingScheduledUnits} remaining ${classWord(projection.remainingScheduledUnits)} to finish at ${projection.targetPercent}%+.",
+            containerColor = statusColors.presentSoftContainer,
+            contentColor = statusColors.onPresentSoft,
         )
         projection.mustAttendRemainingUnits > 0L -> OutcomeBannerStyle(
-            icon = Icons.Outlined.WarningAmber,
-            title = "Must attend all ${projection.mustAttendRemainingUnits} remaining unit(s)",
+            icon = AttendXIcons.Warning,
+            title = "Must attend all ${projection.mustAttendRemainingUnits} remaining ${classWord(projection.mustAttendRemainingUnits)}",
             body = "Zero skips left — attending every remaining scheduled class reaches ${projection.targetPercent}%.",
             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         )
         else -> OutcomeBannerStyle(
-            icon = Icons.Outlined.CheckCircle,
+            icon = AttendXIcons.CheckCircle,
             title = "Target secured for this semester",
             body = "All scheduled classes are complete and your ${projection.targetPercent}% target is met.",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = statusColors.presentSoftContainer,
+            contentColor = statusColors.onPresentSoft,
         )
     }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(8.dp),
         color = containerColor,
         contentColor = contentColor,
+        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.22f)),
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -688,11 +716,10 @@ private fun ProjectionOutcomeBanner(
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     text = body,
@@ -702,6 +729,8 @@ private fun ProjectionOutcomeBanner(
         }
     }
 }
+
+private fun classWord(count: Long): String = if (count == 1L) "class" else "classes"
 
 private data class OutcomeBannerStyle(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -717,55 +746,50 @@ private fun AllSubjectsProjectionOverviewCard(
     selectedSubjectId: String,
     onSelectSubject: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    val extColors = AttendXThemeTokens.colors
+    val statusColors = AttendXThemeTokens.statusColors
+
+    StripeCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = "All Subjects Forecast",
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
             subjects.forEachIndexed { index, item ->
                 if (index > 0) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = extColors.border)
                 }
                 val isSelected = item.subject.id == selectedSubjectId
                 val forecastText = when {
                     item.projection.projectedTotalUnits == 0L -> "No classes"
                     !item.projection.canAchieveTarget -> "Shortfall"
                     item.projection.canSkipRemainingUnits > 0L ->
-                        "Skip ${item.projection.canSkipRemainingUnits}u"
+                        "Can skip ${item.projection.canSkipRemainingUnits}"
                     item.projection.mustAttendRemainingUnits > 0L ->
-                        "Need ${item.projection.mustAttendRemainingUnits}u"
+                        "Need ${item.projection.mustAttendRemainingUnits}"
                     else -> "On target"
                 }
                 val forecastColor = when {
-                    item.projection.projectedTotalUnits == 0L ->
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    !item.projection.canAchieveTarget -> MaterialTheme.colorScheme.error
+                    item.projection.projectedTotalUnits == 0L -> extColors.muted
+                    !item.projection.canAchieveTarget -> statusColors.onAbsentSoft
                     item.projection.canSkipRemainingUnits == 0L && item.projection.mustAttendRemainingUnits > 0L ->
-                        MaterialTheme.colorScheme.tertiary
-                    else -> MaterialTheme.colorScheme.primary
+                        extColors.cyanHighlight
+                    else -> statusColors.onPresentSoft
                 }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(4.dp))
                         .clickable { onSelectSubject(item.subject.id) }
                         .padding(vertical = 8.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -779,7 +803,7 @@ private fun AllSubjectsProjectionOverviewCard(
                             Text(
                                 text = item.subject.name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Light,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -787,17 +811,16 @@ private fun AllSubjectsProjectionOverviewCard(
                                 item.summary.percentageHundredths,
                             )
                             Text(
-                                text = "$pctText · ${item.projection.remainingScheduledUnits}u left · target ${item.effectiveTargetPercent}%",
+                                text = "$pctText · ${item.projection.remainingScheduledUnits} left · target ${item.effectiveTargetPercent}%",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = extColors.muted,
                             )
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = forecastText,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        style = AttendXMetricText.Code,
                         color = forecastColor,
                     )
                 }

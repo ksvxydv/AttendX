@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,17 +23,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.BeachAccess
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.DeleteOutline
+import io.github.ksvxydv.attendx.ui.components.AttendXDatePickerDialog
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,12 +51,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
+import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.Holiday
 import io.github.ksvxydv.attendx.ui.components.AttendXDatePickerDialog
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
+import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.DatePickerField
 import io.github.ksvxydv.attendx.ui.components.ExtraClassBottomSheet
+import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import java.time.YearMonth
 
 /** Calendar History screen for date-level attendance editing, holidays, and day cancellations. */
@@ -82,8 +84,8 @@ fun CalendarScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(key = "calendar_grid") {
             MonthCalendarCard(
@@ -111,11 +113,7 @@ fun CalendarScreen(
 
         if (uiState.selectedScheduledItems.isEmpty() && uiState.selectedExtraItems.isEmpty()) {
             item(key = "empty_day") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
+                StripeCard {
                     Text(
                         text = if (uiState.selectedHoliday != null) {
                             "Holiday (${uiState.selectedHoliday?.label}) — no regular classes scheduled."
@@ -123,8 +121,7 @@ fun CalendarScreen(
                             "No classes scheduled on this date."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                        color = AttendXThemeTokens.colors.muted,
                     )
                 }
             }
@@ -136,12 +133,12 @@ fun CalendarScreen(
                 CalendarOccurrenceCard(
                     subjectName = item.subject.name,
                     subjectColorArgb = item.subject.colorArgb,
-                    subtitle = "${AttendXFormatters.componentLabel(item.slot.componentType)} · ${item.slot.units}u · ${
-                        AttendXFormatters.formatTimeRange(
-                            item.slot.startTimeMinutes,
-                            item.slot.endTimeMinutes,
-                        )
-                    }",
+                    componentType = item.slot.componentType,
+                    count = item.slot.units,
+                    subtitle = AttendXFormatters.formatTimeRange(
+                        item.slot.startTimeMinutes,
+                        item.slot.endTimeMinutes,
+                    ),
                     selectedStatus = item.record?.status,
                     onSelectStatus = { status -> viewModel.markSlot(item.slot, status) },
                     onClearStatus = { viewModel.unmarkSlot(item.slot.id) },
@@ -156,10 +153,9 @@ fun CalendarScreen(
                 CalendarOccurrenceCard(
                     subjectName = "${item.subject.name} (Extra)",
                     subjectColorArgb = item.subject.colorArgb,
-                    subtitle = buildString {
-                        append("${AttendXFormatters.componentLabel(item.record.componentType)} · ${item.record.unitsSnapshot}u")
-                        item.record.note?.let { append(" · $it") }
-                    },
+                    componentType = item.record.componentType,
+                    count = item.record.unitsSnapshot,
+                    subtitle = item.record.note.orEmpty(),
                     selectedStatus = item.record.status,
                     onSelectStatus = { status ->
                         viewModel.updateExtraClassStatus(item.record, status)
@@ -213,6 +209,7 @@ fun CalendarScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MonthCalendarCard(
     month: YearMonth,
@@ -229,17 +226,11 @@ private fun MonthCalendarCard(
     val daysInMonth = month.lengthOfMonth()
     val totalCells = leadingEmptyCells + daysInMonth
     val rows = (totalCells + 6) / 7
+    val statusColors = AttendXThemeTokens.statusColors
+    val extColors = AttendXThemeTokens.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    StripeCard(contentPadding = PaddingValues(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -247,7 +238,7 @@ private fun MonthCalendarCard(
             ) {
                 IconButton(onClick = onPreviousMonth) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        imageVector = AttendXIcons.ChevronLeft,
                         contentDescription = "Previous month",
                     )
                 }
@@ -258,15 +249,19 @@ private fun MonthCalendarCard(
                     Text(
                         text = AttendXFormatters.formatYearMonth(month),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     TextButton(onClick = onJumpToToday) {
-                        Text("Today")
+                        Text(
+                            text = "Today",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (extColors.isDark) extColors.cyanHighlight else MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 IconButton(onClick = onNextMonth) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        imageVector = AttendXIcons.ChevronRight,
                         contentDescription = "Next month",
                     )
                 }
@@ -277,7 +272,7 @@ private fun MonthCalendarCard(
                     Text(
                         text = AttendXFormatters.formatDayOfWeekShort(dayOfWeek),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = extColors.muted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
@@ -319,16 +314,18 @@ private fun MonthCalendarCard(
                 }
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                LegendDot(color = MaterialTheme.colorScheme.primary, label = "Attended")
-                LegendDot(color = MaterialTheme.colorScheme.error, label = "Absent")
-                LegendDot(color = MaterialTheme.colorScheme.tertiary, label = "Holiday")
-                LegendDot(color = MaterialTheme.colorScheme.outline, label = "Scheduled")
+                LegendDot(color = statusColors.presentAccent, label = "Attended")
+                LegendDot(color = statusColors.absentAccent, label = "Absent")
+                LegendDot(color = statusColors.cancelledDot, label = "Cancelled")
+                LegendDot(color = extColors.violetHighlight, label = "Holiday")
+                LegendDot(color = statusColors.unmarkedDot, label = "Scheduled")
             }
         }
     }
@@ -343,38 +340,66 @@ private fun CalendarDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val statusColors = AttendXThemeTokens.statusColors
+    val extColors = AttendXThemeTokens.colors
+
+    val isFilledBlock = isSelected ||
+        tone == CalendarDayTone.ALL_ATTENDED ||
+        tone == CalendarDayTone.HAS_ABSENT ||
+        tone == CalendarDayTone.CANCELLED
+
     val containerColor = when {
-        isSelected -> MaterialTheme.colorScheme.primaryContainer
-        tone == CalendarDayTone.HOLIDAY -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
+        isSelected && tone == CalendarDayTone.HAS_ABSENT -> statusColors.absentFill
+        isSelected && tone == CalendarDayTone.CANCELLED -> statusColors.cancelledFill
+        isSelected -> statusColors.presentFill
+        tone == CalendarDayTone.ALL_ATTENDED -> statusColors.presentFill
+        tone == CalendarDayTone.HAS_ABSENT -> statusColors.absentFill
+        tone == CalendarDayTone.CANCELLED -> statusColors.cancelledFill
+        tone == CalendarDayTone.HOLIDAY -> if (extColors.isDark) {
+            Color(0x338B7BFF)
+        } else {
+            MaterialTheme.colorScheme.primaryContainer
+        }
         else -> Color.Transparent
     }
     val contentColor = when {
-        isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-        tone == CalendarDayTone.HOLIDAY -> MaterialTheme.colorScheme.onTertiaryContainer
+        isFilledBlock -> Color.White
+        tone == CalendarDayTone.HOLIDAY -> if (extColors.isDark) Color(0xFFDDD6FE) else MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
     }
-    val dotColor = when (tone) {
-        CalendarDayTone.ALL_ATTENDED -> MaterialTheme.colorScheme.primary
-        CalendarDayTone.HAS_ABSENT -> MaterialTheme.colorScheme.error
-        CalendarDayTone.HOLIDAY -> MaterialTheme.colorScheme.tertiary
-        CalendarDayTone.CANCELLED -> MaterialTheme.colorScheme.outlineVariant
-        CalendarDayTone.UNMARKED -> MaterialTheme.colorScheme.outline
-        CalendarDayTone.NONE -> Color.Transparent
+    val dotColor = when {
+        isFilledBlock -> when (tone) {
+            CalendarDayTone.ALL_ATTENDED -> Color.White.copy(alpha = 0.9f)
+            CalendarDayTone.HAS_ABSENT -> Color.White.copy(alpha = 0.9f)
+            CalendarDayTone.CANCELLED -> Color.White.copy(alpha = 0.9f)
+            CalendarDayTone.UNMARKED -> Color.White.copy(alpha = 0.75f)
+            CalendarDayTone.HOLIDAY -> Color.White.copy(alpha = 0.9f)
+            CalendarDayTone.NONE -> Color.Transparent
+        }
+        tone == CalendarDayTone.HOLIDAY -> extColors.violetHighlight
+        tone == CalendarDayTone.UNMARKED -> statusColors.unmarkedDot
+        else -> Color.Transparent
+    }
+
+    val borderStroke = when {
+        isSelected -> BorderStroke(
+            width = 2.dp,
+            color = if (extColors.isDark) extColors.cyanHighlight else MaterialTheme.colorScheme.onSurface,
+        )
+        isToday -> BorderStroke(1.5.dp, if (extColors.isDark) extColors.violetHighlight else MaterialTheme.colorScheme.primary)
+        tone == CalendarDayTone.UNMARKED -> BorderStroke(1.dp, extColors.border)
+        else -> null
     }
 
     Surface(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = containerColor,
         contentColor = contentColor,
-        border = if (isToday && !isSelected) {
-            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        },
+        border = borderStroke,
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -383,8 +408,8 @@ private fun CalendarDayCell(
         ) {
             Text(
                 text = "$dayNumber",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
+                style = AttendXMetricText.Code,
+                fontWeight = if (isSelected || isToday || isFilledBlock) FontWeight.SemiBold else FontWeight.Medium,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Box(
@@ -401,7 +426,8 @@ private fun CalendarDayCell(
 private fun LegendDot(color: Color, label: String) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        modifier = Modifier.padding(horizontal = 4.dp),
     ) {
         Box(
             modifier = Modifier
@@ -412,7 +438,7 @@ private fun LegendDot(color: Color, label: String) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = AttendXThemeTokens.colors.muted,
         )
     }
 }
@@ -435,8 +461,8 @@ private fun SelectedDayHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = AttendXFormatters.formatWeekdayDate(selectedEpochDay),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground,
                 )
                 selectedHoliday?.let { holiday ->
                     Row(
@@ -444,28 +470,34 @@ private fun SelectedDayHeader(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.BeachAccess,
+                            imageVector = AttendXIcons.Holiday,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
                         )
                         Text(
                             text = "Holiday: ${holiday.label}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.tertiary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
             }
             if (canAddExtra) {
                 TextButton(onClick = onAddExtra) {
+                    val accent = if (AttendXThemeTokens.colors.isDark) {
+                        AttendXThemeTokens.colors.cyanHighlight
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                     Icon(
-                        imageVector = Icons.Outlined.Add,
+                        imageVector = AttendXIcons.AddExtraClass,
                         contentDescription = null,
+                        tint = accent,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Extra")
+                    Text("Extra", style = MaterialTheme.typography.labelMedium, color = accent)
                 }
             }
         }
@@ -473,15 +505,24 @@ private fun SelectedDayHeader(
         if (canMarkWholeDayCancelled) {
             OutlinedButton(
                 onClick = onMarkDayCancelled,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, AttendXThemeTokens.colors.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Cancel,
+                    imageVector = AttendXIcons.CancelDay,
                     contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Mark Whole Day Cancelled")
+                Text(
+                    text = "Mark Whole Day Cancelled",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }
@@ -491,22 +532,16 @@ private fun SelectedDayHeader(
 private fun CalendarOccurrenceCard(
     subjectName: String,
     subjectColorArgb: Long,
+    componentType: ComponentType,
+    count: Int,
     subtitle: String,
-    selectedStatus: io.github.ksvxydv.attendx.domain.model.AttendanceStatus?,
-    onSelectStatus: (io.github.ksvxydv.attendx.domain.model.AttendanceStatus) -> Unit,
+    selectedStatus: AttendanceStatus?,
+    onSelectStatus: (AttendanceStatus) -> Unit,
     onClearStatus: () -> Unit,
     onDeleteExtra: (() -> Unit)?,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+    StripeCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -514,27 +549,38 @@ private fun CalendarOccurrenceCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .width(6.dp)
+                        .width(4.dp)
                         .height(36.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(2.dp))
                         .background(Color(subjectColorArgb)),
                 )
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     Text(
                         text = subjectName,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ComponentShortBadge(componentType = componentType, count = count)
+                        if (subtitle.isNotBlank()) {
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AttendXThemeTokens.colors.muted,
+                            )
+                        }
+                    }
                 }
                 if (onDeleteExtra != null) {
                     IconButton(onClick = onDeleteExtra) {
                         Icon(
-                            imageVector = Icons.Outlined.DeleteOutline,
+                            imageVector = AttendXIcons.Delete,
                             contentDescription = "Delete extra class",
                             tint = MaterialTheme.colorScheme.error,
                         )
@@ -556,16 +602,8 @@ private fun HolidayRangesSection(
     onAddHoliday: () -> Unit,
     onDeleteHoliday: (String) -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+    StripeCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -577,12 +615,12 @@ private fun HolidayRangesSection(
                 )
                 TextButton(onClick = onAddHoliday) {
                     Icon(
-                        imageVector = Icons.Outlined.Add,
+                        imageVector = AttendXIcons.Plus,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Add Holiday")
+                    Text("Add Holiday", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -590,7 +628,7 @@ private fun HolidayRangesSection(
                 Text(
                     text = "No holidays added yet. Holidays automatically exclude scheduled classes.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = AttendXThemeTokens.colors.muted,
                 )
             } else {
                 holidays.forEach { holiday ->
@@ -603,7 +641,7 @@ private fun HolidayRangesSection(
                             Text(
                                 text = holiday.label,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.Normal,
                             )
                             val dateRange = if (holiday.startDateEpochDay == holiday.endDateEpochDay) {
                                 AttendXFormatters.formatEpochDay(holiday.startDateEpochDay)
@@ -613,12 +651,12 @@ private fun HolidayRangesSection(
                             Text(
                                 text = dateRange,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = AttendXThemeTokens.colors.muted,
                             )
                         }
                         IconButton(onClick = { onDeleteHoliday(holiday.id) }) {
                             Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
+                                imageVector = AttendXIcons.Delete,
                                 contentDescription = "Delete holiday",
                                 tint = MaterialTheme.colorScheme.error,
                             )
@@ -654,6 +692,7 @@ private fun AddHolidayDialog(
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
+                    shape = RoundedCornerShape(8.dp),
                     label = { Text("Holiday Label") },
                     placeholder = { Text("e.g., Mid-Term Break") },
                     singleLine = true,
@@ -699,6 +738,7 @@ private fun AddHolidayDialog(
                         onSave(label.trim(), startEpochDay, endEpochDay)
                     }
                 },
+                shape = RoundedCornerShape(8.dp),
             ) {
                 Text("Save")
             }

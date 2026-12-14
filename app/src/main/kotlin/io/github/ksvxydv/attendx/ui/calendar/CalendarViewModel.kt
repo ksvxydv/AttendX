@@ -129,6 +129,7 @@ class CalendarViewModel @Inject constructor(
                 }
                 val dayRecords = recordsByDay[epochDay].orEmpty()
                 val scheduledCount = monthOccurrences[epochDay]?.size ?: 0
+                val recordedScheduledCount = dayRecords.count { it.slotId != null }
                 val tone = when {
                     dayRecords.any { it.status == AttendanceStatus.ABSENT } ->
                         CalendarDayTone.HAS_ABSENT
@@ -136,7 +137,8 @@ class CalendarViewModel @Inject constructor(
                         it.status == AttendanceStatus.PRESENT || it.status == AttendanceStatus.EXCUSED
                     } -> CalendarDayTone.ALL_ATTENDED
                     dayRecords.isNotEmpty() &&
-                        dayRecords.all { it.status == AttendanceStatus.CANCELLED } ->
+                        dayRecords.all { it.status == AttendanceStatus.CANCELLED } &&
+                        (scheduledCount == 0 || recordedScheduledCount >= scheduledCount) ->
                         CalendarDayTone.CANCELLED
                     scheduledCount > 0 -> CalendarDayTone.UNMARKED
                     else -> CalendarDayTone.NONE

@@ -149,6 +149,6 @@ class WidgetSnapshotLoaderTest {
         assertTrue(snapshot.isOnTrack)
         assertEquals(1, snapshot.remainingCount)
         assertEquals("Networks", snapshot.remainingClasses.single().subjectName)
-        assertEquals("Lab", snapshot.remainingClasses.single().componentLabel)
+        assertEquals("P", snapshot.remainingClasses.single().componentLabel)
     }
 }

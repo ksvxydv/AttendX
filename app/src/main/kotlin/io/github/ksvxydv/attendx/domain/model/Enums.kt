@@ -1,13 +1,13 @@
 package io.github.ksvxydv.attendx.domain.model
 
 /**
- * Class delivery type with its default attendance weight in units.
- * Lectures and Tutorials carry 1 unit; Labs carry 2 units.
+ * Class delivery type with its default attendance count weight.
+ * Lecture, Tutorial, and Practical each default to 1 class.
  */
 enum class ComponentType(val defaultUnits: Int) {
     LECTURE(defaultUnits = 1),
     TUTORIAL(defaultUnits = 1),
-    LAB(defaultUnits = 2),
+    LAB(defaultUnits = 1),
 }
 
 /**

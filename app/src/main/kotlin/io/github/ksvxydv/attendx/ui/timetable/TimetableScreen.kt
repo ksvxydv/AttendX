@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,16 +23,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +34,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,9 +65,14 @@ import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.domain.model.Subject
 import io.github.ksvxydv.attendx.domain.model.TimetableSlot
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
 import io.github.ksvxydv.attendx.ui.components.AttendXTimePickerDialog
+import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
+import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 
-/** Weekly Timetable editor tab supporting Lectures, Tutorials, Labs, and history-safe edits. */
+/** Weekly Timetable editor tab supporting Lectures, Tutorials, Practicals, and history-safe edits. */
 @Composable
 fun TimetableScreen(
     modifier: Modifier = Modifier,
@@ -85,11 +85,22 @@ fun TimetableScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         floatingActionButton = {
             if (uiState.activeSemester != null && uiState.subjects.isNotEmpty()) {
-                FloatingActionButton(onClick = { showAddSheet = true }) {
+                FloatingActionButton(
+                    onClick = { showAddSheet = true },
+                    shape = RoundedCornerShape(8.dp),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                    ),
+                ) {
                     Icon(
-                        imageVector = Icons.Outlined.Add,
+                        imageVector = AttendXIcons.Plus,
                         contentDescription = "Add Timetable Slot",
                     )
                 }
@@ -119,7 +130,7 @@ fun TimetableScreen(
                 selectedDayOfWeek = uiState.selectedDayOfWeek,
                 slotCounts = (1..7).associateWith { day -> uiState.slotsByDay[day]?.size ?: 0 },
                 onSelectDay = viewModel::selectDayOfWeek,
-                modifier = Modifier.padding(vertical = 10.dp),
+                modifier = Modifier.padding(vertical = 12.dp),
             )
 
             when {
@@ -136,7 +147,7 @@ fun TimetableScreen(
                 uiState.selectedDaySlots.isEmpty() -> {
                     EmptyTimetableState(
                         title = "No classes on ${AttendXFormatters.formatDayOfWeekFull(uiState.selectedDayOfWeek)}",
-                        subtitle = "Tap + to schedule a Lecture, Tutorial, or Lab on this day.",
+                        subtitle = "Tap + to schedule a Lecture, Tutorial, or Practical on this day.",
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(24.dp),
@@ -147,7 +158,7 @@ fun TimetableScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(
                             items = uiState.selectedDaySlots,
@@ -230,6 +241,7 @@ fun TimetableScreen(
                             viewModel.deleteSlot(item.slot)
                             deletingSlotItem = null
                         },
+                        shape = RoundedCornerShape(4.dp),
                     ) {
                         Text("Remove")
                     }
@@ -251,6 +263,8 @@ private fun DayOfWeekStrip(
     onSelectDay: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extColors = AttendXThemeTokens.colors
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -263,24 +277,27 @@ private fun DayOfWeekStrip(
             val count = slotCounts[day] ?: 0
             Surface(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { onSelectDay(day) },
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(8.dp),
                 color = if (selected) {
-                    MaterialTheme.colorScheme.primaryContainer
+                    MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerLow
+                    extColors.cardBackground
                 },
                 contentColor = if (selected) {
-                    MaterialTheme.colorScheme.onPrimaryContainer
+                    MaterialTheme.colorScheme.onPrimary
                 } else {
                     MaterialTheme.colorScheme.onSurface
                 },
-                border = if (!selected && count > 0) {
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                } else {
-                    null
-                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (selected) {
+                        if (extColors.isDark) extColors.cyanHighlight else MaterialTheme.colorScheme.primary
+                    } else {
+                        extColors.border
+                    },
+                ),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -289,16 +306,16 @@ private fun DayOfWeekStrip(
                 ) {
                     Text(
                         text = AttendXFormatters.formatDayOfWeekShort(day),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     )
                     Text(
                         text = if (count > 0) "$count" else "–",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = AttendXMetricText.Code,
                         color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
+                            MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            extColors.muted
                         },
                     )
                 }
@@ -315,67 +332,53 @@ private fun TimetableSlotCard(
 ) {
     val slot = item.slot
     val subject = item.subject
+    val extColors = AttendXThemeTokens.colors
 
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        ),
-    ) {
+    StripeCard {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .width(6.dp)
+                    .width(4.dp)
                     .height(52.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(Color(subject.colorArgb)),
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = subject.name,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                    ) {
-                        Text(
-                            text = "${AttendXFormatters.componentLabel(slot.componentType)} · ${slot.units}u",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                        )
-                    }
+                    ComponentShortBadge(
+                        componentType = slot.componentType,
+                        count = slot.units,
+                    )
                     Text(
                         text = AttendXFormatters.formatTimeRange(
                             slot.startTimeMinutes,
                             slot.endTimeMinutes,
                         ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = AttendXMetricText.Body,
+                        color = extColors.muted,
                     )
                 }
                 if (!slot.roomNumber.isNullOrBlank()) {
                     Text(
                         text = "Room ${slot.roomNumber}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extColors.muted,
                     )
                 }
             }
@@ -383,13 +386,13 @@ private fun TimetableSlotCard(
             Row {
                 IconButton(onClick = onEdit) {
                     Icon(
-                        imageVector = Icons.Outlined.Edit,
+                        imageVector = AttendXIcons.Edit,
                         contentDescription = "Edit slot",
                     )
                 }
                 IconButton(onClick = onDelete) {
                     Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
+                        imageVector = AttendXIcons.Delete,
                         contentDescription = "Remove slot",
                         tint = MaterialTheme.colorScheme.error,
                     )
@@ -420,6 +423,7 @@ private fun SlotEditorBottomSheet(
     ) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extColors = AttendXThemeTokens.colors
     var selectedSubject by remember(existingSlot, subjects) {
         mutableStateOf(
             existingSlot?.let { slot -> subjects.firstOrNull { it.id == slot.subjectId } }
@@ -457,6 +461,7 @@ private fun SlotEditorBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
     ) {
         Column(
             modifier = Modifier
@@ -468,14 +473,14 @@ private fun SlotEditorBottomSheet(
         ) {
             Text(
                 text = if (existingSlot == null) "Add Timetable Slot" else "Edit Timetable Slot",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineMedium,
             )
 
             if (existingSlot != null) {
                 Text(
                     text = "Saving creates a new slot version from today and closes the previous one so past records stay intact.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
             }
 
@@ -487,6 +492,7 @@ private fun SlotEditorBottomSheet(
                     value = selectedSubject?.name.orEmpty(),
                     onValueChange = {},
                     readOnly = true,
+                    shape = RoundedCornerShape(8.dp),
                     label = { Text("Subject") },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = subjectMenuExpanded)
@@ -525,8 +531,8 @@ private fun SlotEditorBottomSheet(
             }
 
             Text(
-                text = "Component & Weight",
-                style = MaterialTheme.typography.labelLarge,
+                text = "Component & Count",
+                style = MaterialTheme.typography.labelMedium,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ComponentType.entries.forEach { type ->
@@ -538,6 +544,7 @@ private fun SlotEditorBottomSheet(
                                 units = type.defaultUnits
                             }
                         },
+                        shape = CircleShape,
                         label = { Text(AttendXFormatters.componentLabel(type)) },
                     )
                 }
@@ -549,7 +556,7 @@ private fun SlotEditorBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Attendance Units",
+                    text = "Classes per slot",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -557,22 +564,22 @@ private fun SlotEditorBottomSheet(
                         onClick = { if (units > 1) units-- },
                         enabled = units > 1,
                     ) {
-                        Icon(Icons.Outlined.Remove, contentDescription = "Decrease units")
+                        Icon(AttendXIcons.Minus, contentDescription = "Decrease classes")
                     }
                     Text(
                         text = "$units",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = AttendXMetricText.Title,
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     IconButton(onClick = { if (units < 10) units++ }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Increase units")
+                        Icon(AttendXIcons.Plus, contentDescription = "Increase classes")
                     }
                 }
             }
 
             Text(
                 text = "Day of Week",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
             )
             Row(
                 modifier = Modifier
@@ -584,6 +591,7 @@ private fun SlotEditorBottomSheet(
                     FilterChip(
                         selected = dayOfWeek == day,
                         onClick = { dayOfWeek = day },
+                        shape = CircleShape,
                         label = { Text(AttendXFormatters.formatDayOfWeekShort(day)) },
                     )
                 }
@@ -618,6 +626,7 @@ private fun SlotEditorBottomSheet(
             OutlinedTextField(
                 value = roomNumber,
                 onValueChange = { roomNumber = it },
+                shape = RoundedCornerShape(8.dp),
                 label = { Text("Room (optional)") },
                 placeholder = { Text("e.g., LH-204") },
                 singleLine = true,
@@ -629,11 +638,13 @@ private fun SlotEditorBottomSheet(
                     FilterChip(
                         selected = !effectiveFromStart,
                         onClick = { effectiveFromStart = false },
+                        shape = CircleShape,
                         label = { Text("Active from Today") },
                     )
                     FilterChip(
                         selected = effectiveFromStart,
                         onClick = { effectiveFromStart = true },
+                        shape = CircleShape,
                         label = { Text("From Semester Start") },
                     )
                 }
@@ -645,9 +656,16 @@ private fun SlotEditorBottomSheet(
             ) {
                 OutlinedButton(
                     onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(8.dp),
+                    border = BorderStroke(1.dp, extColors.border),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 50.dp),
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
                 Button(
                     onClick = {
@@ -669,9 +687,15 @@ private fun SlotEditorBottomSheet(
                         )
                     },
                     enabled = selectedSubject != null && !timeOrderInvalid,
-                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 50.dp),
                 ) {
-                    Text(if (existingSlot == null) "Add Slot" else "Save Slot")
+                    Text(
+                        text = if (existingSlot == null) "Add Slot" else "Save Slot",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }
@@ -712,24 +736,26 @@ private fun TimeFieldCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val extColors = AttendXThemeTokens.colors
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, extColors.border),
+        color = extColors.subtleSurface,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.labelSmall,
+                color = extColors.muted,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = AttendXFormatters.formatTimeMinutes(minutes),
-                style = MaterialTheme.typography.bodyLarge,
+                style = AttendXMetricText.Body,
             )
         }
     }
@@ -749,27 +775,28 @@ private fun EmptyTimetableState(
         Surface(
             modifier = Modifier.size(72.dp),
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            color = AttendXThemeTokens.colors.subtleSurface,
+            contentColor = MaterialTheme.colorScheme.primary,
+            border = BorderStroke(1.dp, AttendXThemeTokens.colors.border),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Outlined.Schedule,
+                    imageVector = AttendXIcons.TimetableOutlined,
                     contentDescription = null,
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(32.dp),
                 )
             }
         }
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineMedium,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = AttendXThemeTokens.colors.muted,
         )
     }
 }

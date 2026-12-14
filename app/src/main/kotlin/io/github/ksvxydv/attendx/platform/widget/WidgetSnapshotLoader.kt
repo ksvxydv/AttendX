@@ -78,11 +78,11 @@ class WidgetSnapshotLoader @Inject constructor(
         val standingText = when (val standing = summary.standing) {
             AttendanceStanding.NoClasses -> "No classes counted yet"
             is AttendanceStanding.Safe -> if (standing.canSkipUnits > 0L) {
-                "Safe · Can skip ${standing.canSkipUnits}u"
+                "Safe · Can skip ${standing.canSkipUnits}"
             } else {
                 "On target (${summary.targetPercent}%)"
             }
-            is AttendanceStanding.MustAttend -> "Attend next ${standing.mustAttendUnits}u"
+            is AttendanceStanding.MustAttend -> "Attend next ${standing.mustAttendUnits}"
             AttendanceStanding.ImpossibleToRecover -> "Target ${summary.targetPercent}% out of reach"
         }
 
@@ -116,9 +116,9 @@ class WidgetSnapshotLoader @Inject constructor(
             val subject = subjectMap[occurrence.slot.subjectId] ?: return@mapNotNull null
             if (subject.isArchived) return@mapNotNull null
             val componentLabel = when (occurrence.slot.componentType) {
-                ComponentType.LECTURE -> "Lec"
-                ComponentType.TUTORIAL -> "Tut"
-                ComponentType.LAB -> "Lab"
+                ComponentType.LECTURE -> "L"
+                ComponentType.TUTORIAL -> "T"
+                ComponentType.LAB -> "P"
             }
             WidgetRemainingClass(
                 subjectName = subject.name,

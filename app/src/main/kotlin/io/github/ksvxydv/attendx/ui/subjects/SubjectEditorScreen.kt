@@ -14,19 +14,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,14 +44,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.IntegerOutlinedField
+import io.github.ksvxydv.attendx.ui.components.StripeCard
 import io.github.ksvxydv.attendx.ui.components.SubjectColorPalette
+import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import kotlin.math.roundToInt
 
 /** Add/Edit Subject screen supporting color tag, meeting URL, target override, and baselines. */
@@ -77,6 +77,7 @@ fun SubjectEditorScreen(
 
     val semester = uiState.activeSemester ?: return
     val existing = uiState.existingSubject
+    val extColors = AttendXThemeTokens.colors
 
     var initializedForKey by remember { mutableStateOf<String?>(null) }
     var name by remember { mutableStateOf("") }
@@ -127,6 +128,7 @@ fun SubjectEditorScreen(
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
+            shape = RoundedCornerShape(8.dp),
             label = { Text("Subject Name *") },
             placeholder = { Text("e.g., Operating Systems") },
             singleLine = true,
@@ -146,6 +148,7 @@ fun SubjectEditorScreen(
             OutlinedTextField(
                 value = code,
                 onValueChange = { code = it },
+                shape = RoundedCornerShape(8.dp),
                 label = { Text("Course Code") },
                 placeholder = { Text("CS301") },
                 singleLine = true,
@@ -154,6 +157,7 @@ fun SubjectEditorScreen(
             OutlinedTextField(
                 value = instructor,
                 onValueChange = { instructor = it },
+                shape = RoundedCornerShape(8.dp),
                 label = { Text("Instructor") },
                 singleLine = true,
                 modifier = Modifier.weight(1.3f),
@@ -163,6 +167,7 @@ fun SubjectEditorScreen(
         OutlinedTextField(
             value = meetingUrl,
             onValueChange = { meetingUrl = it },
+            shape = RoundedCornerShape(8.dp),
             label = { Text("Meeting URL (optional)") },
             placeholder = { Text("https://meet.google.com/...") },
             singleLine = true,
@@ -201,7 +206,7 @@ fun SubjectEditorScreen(
                     ) {
                         if (selected) {
                             Icon(
-                                imageVector = Icons.Outlined.Check,
+                                imageVector = AttendXIcons.Check,
                                 contentDescription = "Selected color",
                                 tint = Color.White,
                                 modifier = Modifier.size(18.dp),
@@ -212,16 +217,8 @@ fun SubjectEditorScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,7 +236,7 @@ fun SubjectEditorScreen(
                                 "Using semester default (${semester.defaultTargetPercent}%)"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = extColors.muted,
                         )
                     }
                     Switch(
@@ -260,8 +257,7 @@ fun SubjectEditorScreen(
                         )
                         Text(
                             text = "$targetPercent%",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            style = AttendXMetricText.Title,
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -274,34 +270,31 @@ fun SubjectEditorScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Mid-Semester Baseline (Optional)",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    text = "Enter units attended and total units held before you started tracking in AttendX.",
+                    text = "Enter classes attended and total classes held before you started tracking in AttendX.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
 
                 ComponentType.entries.forEach { type ->
                     val hasError = baselineErrors[type] == true
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = AttendXFormatters.componentLabel(type),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ComponentShortBadge(componentType = type)
+                            Text(
+                                text = AttendXFormatters.componentLabel(type),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -309,14 +302,14 @@ fun SubjectEditorScreen(
                             IntegerOutlinedField(
                                 value = attendedInputs[type].orEmpty(),
                                 onValueChange = { attendedInputs[type] = it },
-                                label = "Attended units",
+                                label = "Attended classes",
                                 isError = hasError,
                                 modifier = Modifier.weight(1f),
                             )
                             IntegerOutlinedField(
                                 value = totalInputs[type].orEmpty(),
                                 onValueChange = { totalInputs[type] = it },
-                                label = "Total units",
+                                label = "Total classes",
                                 isError = hasError,
                                 supportingText = if (hasError) "Must be ≥ attended" else null,
                                 modifier = Modifier.weight(1f),
@@ -330,20 +323,26 @@ fun SubjectEditorScreen(
         if (existing != null) {
             OutlinedButton(
                 onClick = { viewModel.toggleArchive(onNavigateBack) },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 50.dp),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, extColors.border),
             ) {
                 Icon(
                     imageVector = if (existing.isArchived) {
-                        Icons.Outlined.Unarchive
+                        AttendXIcons.Unarchive
                     } else {
-                        Icons.Outlined.Archive
+                        AttendXIcons.Archive
                     },
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.size(8.dp))
-                Text(if (existing.isArchived) "Unarchive Subject" else "Archive Subject")
+                Text(
+                    text = if (existing.isArchived) "Unarchive Subject" else "Archive Subject",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
 
@@ -353,9 +352,16 @@ fun SubjectEditorScreen(
         ) {
             OutlinedButton(
                 onClick = onNavigateBack,
-                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(8.dp),
+                border = BorderStroke(1.dp, extColors.border),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 50.dp),
             ) {
-                Text("Cancel")
+                Text("Cancel", style = MaterialTheme.typography.labelLarge)
             }
             Button(
                 onClick = {
@@ -378,9 +384,15 @@ fun SubjectEditorScreen(
                         )
                     }
                 },
-                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 50.dp),
             ) {
-                Text(if (existing == null) "Save Subject" else "Update Subject")
+                Text(
+                    text = if (existing == null) "Save Subject" else "Update Subject",
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
 

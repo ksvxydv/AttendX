@@ -8,30 +8,30 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Widgets
+import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.StripeCard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -54,13 +53,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ksvxydv.attendx.BuildConfig
+import io.github.ksvxydv.attendx.data.preferences.ThemeMode
 import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.platform.widget.AttendanceWidget
 import io.github.ksvxydv.attendx.platform.widget.AttendanceWidgetReceiver
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import kotlinx.coroutines.launch
 
-/** Settings screen hosting semester switching, notification permissions, exact-alarm toggles, and widget controls. */
+/** Settings screen hosting theme selector, semester switching, reminders, widget controls, and backups. */
 @Composable
 fun SettingsScreen(
     activeSemester: Semester? = null,
@@ -73,6 +75,7 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var widgetStatusNote by remember { mutableStateOf<String?>(null) }
+    val extColors = AttendXThemeTokens.colors
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -114,75 +117,112 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (activeSemester != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+        // Appearance / Theme Mode Selector
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    Icon(
+                        imageVector = AttendXIcons.Appearance,
+                        contentDescription = null,
+                        tint = if (extColors.isDark) extColors.cyanHighlight else MaterialTheme.colorScheme.primary,
+                    )
+                    Column {
+                        Text(
+                            text = "Appearance",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            text = "Cosmic dark command centre or Cosmos Studio light",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extColors.muted,
+                        )
+                    }
+                }
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = uiState.themeMode == mode,
+                            onClick = { viewModel.setThemeMode(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = ThemeMode.entries.size,
+                                baseShape = RoundedCornerShape(8.dp),
+                            ),
+                            label = {
+                                Text(
+                                    text = when (mode) {
+                                        ThemeMode.SYSTEM -> "System"
+                                        ThemeMode.LIGHT -> "Light"
+                                        ThemeMode.DARK -> "Dark"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (activeSemester != null) {
+            StripeCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.School,
+                            imageVector = AttendXIcons.SubjectsOutlined,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                         )
                         Column {
                             Text(
                                 text = "Active Semester",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = extColors.muted,
                             )
                             Text(
                                 text = activeSemester.name,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
                             )
                         }
                     }
                     Text(
                         text = "${AttendXFormatters.formatEpochDay(activeSemester.startDateEpochDay)} – ${AttendXFormatters.formatEpochDay(activeSemester.endDateEpochDay)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = extColors.muted,
                     )
                     Text(
                         text = "Default target: ${activeSemester.defaultTargetPercent}% · Excused policy: ${AttendXFormatters.excusedPolicyLabel(activeSemester.excusedPolicy)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = extColors.muted,
                     )
                     OutlinedButton(
                         onClick = onOpenSemesterSwitcher,
-                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Switch or Edit Semesters")
+                        Text("Switch or Edit Semesters", style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.NotificationsActive,
+                        imageVector = AttendXIcons.SignalPulse,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -190,12 +230,11 @@ fun SettingsScreen(
                         Text(
                             text = "Class-End Reminders",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = uiState.nextAlarmText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = extColors.muted,
                         )
                     }
                 }
@@ -209,12 +248,11 @@ fun SettingsScreen(
                         Text(
                             text = "Enable class-end notifications",
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
                         )
                         Text(
                             text = "Mark Present, Absent, or Cancelled straight from the notification.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = extColors.muted,
                         )
                     }
                     Switch(
@@ -224,7 +262,7 @@ fun SettingsScreen(
                 }
 
                 if (uiState.requiresNotificationRuntimePermission && !uiState.hasNotificationPermission) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = extColors.border)
                     Text(
                         text = "Notification permission is off. Grant POST_NOTIFICATIONS so class-end reminders can appear.",
                         style = MaterialTheme.typography.bodySmall,
@@ -240,19 +278,26 @@ fun SettingsScreen(
                                     notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                 }
                             },
-                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 50.dp),
                         ) {
-                            Text("Allow Notifications")
+                            Text("Allow Notifications", style = MaterialTheme.typography.labelMedium)
                         }
                         OutlinedButton(
                             onClick = { openAppNotificationSettings(context) },
-                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, extColors.border),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 50.dp),
                         ) {
-                            Text("App Settings")
+                            Text("App Settings", style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 } else if (!uiState.areNotificationsAllowed) {
-                    HorizontalDivider()
+                    HorizontalDivider(color = extColors.border)
                     Text(
                         text = "Notifications are disabled in Android system settings for AttendX.",
                         style = MaterialTheme.typography.bodySmall,
@@ -260,13 +305,17 @@ fun SettingsScreen(
                     )
                     OutlinedButton(
                         onClick = { openAppNotificationSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Open Notification Settings")
+                        Text("Open Notification Settings", style = MaterialTheme.typography.labelLarge)
                     }
                 }
 
-                HorizontalDivider()
+                HorizontalDivider(color = extColors.border)
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -279,15 +328,14 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Alarm,
+                            imageVector = AttendXIcons.TimetableOutlined,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = extColors.muted,
                         )
                         Column {
                             Text(
                                 text = "Prefer exact class-end timing",
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
                             )
                             val subtitle = when {
                                 !uiState.exactAlarmEnabled ->
@@ -302,7 +350,7 @@ fun SettingsScreen(
                             Text(
                                 text = subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = extColors.muted,
                             )
                         }
                     }
@@ -326,43 +374,38 @@ fun SettingsScreen(
                 ) {
                     OutlinedButton(
                         onClick = { openExactAlarmSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Grant Exact Alarm Permission in Android Settings")
+                        Text("Grant Exact Alarm Permission in Android Settings", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Widgets,
+                        imageVector = AttendXIcons.Widget,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "Home Screen Widget",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Text(
                     text = "Add the AttendX Summary widget to your home screen for overall percentage and today's remaining classes. It refreshes on every change and at midnight.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -384,18 +427,26 @@ fun SettingsScreen(
                                 }
                             }
                         },
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Pin Widget")
+                        Text("Pin Widget", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = {
                             viewModel.refreshWidgetNow()
                             widgetStatusNote = "Widget refresh triggered."
                         },
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Refresh Now")
+                        Text("Refresh Now", style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 widgetStatusNote?.let { note ->
@@ -408,35 +459,26 @@ fun SettingsScreen(
             }
         }
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        StripeCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Backup,
+                        imageVector = AttendXIcons.BackupRestore,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
                         text = "Backup & Restore",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
                     )
                 }
                 Text(
                     text = "Export a versioned JSON backup of all semesters, subjects, timetable slots, holidays, and attendance records, or restore from an earlier backup file.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -447,9 +489,12 @@ fun SettingsScreen(
                             exportBackupLauncher.launch(viewModel.suggestedBackupFileName())
                         },
                         enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Export JSON")
+                        Text("Export JSON", style = MaterialTheme.typography.labelMedium)
                     }
                     OutlinedButton(
                         onClick = {
@@ -462,9 +507,13 @@ fun SettingsScreen(
                             )
                         },
                         enabled = !uiState.isBackupBusy,
-                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, extColors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Import JSON")
+                        Text("Import JSON", style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 if (uiState.isBackupBusy) {
@@ -481,51 +530,45 @@ fun SettingsScreen(
                         },
                     )
                 }
-                HorizontalDivider()
+                HorizontalDivider(color = extColors.border)
                 Text(
                     text = "Automatic Android Auto Backup is enabled for your attendance database and preferences (excluding WorkManager background jobs).",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = extColors.muted,
                 )
             }
         }
 
         if (BuildConfig.DEBUG) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
+            StripeCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.BugReport,
+                            imageVector = AttendXIcons.Settings,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                         Text(
                             text = "Debug Tools",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Text(
-                        text = "Populate a sample semester with 30 days of records, weighted labs, holidays, shortfall warnings, and an empty subject to test Analytics and Today.",
+                        text = "Populate a sample semester with 30 days of records, practicals, holidays, shortfall warnings, and an empty subject to test Analytics and Today.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = extColors.muted,
                     )
                     Button(
                         onClick = viewModel::seed30DaysSampleData,
-                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
                     ) {
-                        Text("Seed 30 Days of Sample Data")
+                        Text("Seed 30 Days of Sample Data", style = MaterialTheme.typography.labelLarge)
                     }
                     uiState.debugSeedStatus?.let { status ->
                         Text(
@@ -556,7 +599,10 @@ fun SettingsScreen(
                 )
             },
             confirmButton = {
-                Button(onClick = viewModel::confirmPendingImport) {
+                Button(
+                    onClick = viewModel::confirmPendingImport,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
                     Text("Replace & Restore")
                 }
             },
