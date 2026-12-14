@@ -4,6 +4,8 @@ import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.ksvxydv.attendx.BuildConfig
+import io.github.ksvxydv.attendx.data.debug.DebugSampleDataSeeder
 import io.github.ksvxydv.attendx.data.preferences.ReminderPreferences
 import io.github.ksvxydv.attendx.data.preferences.SettingsPreferences
 import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
@@ -37,6 +39,7 @@ data class SettingsUiState(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val canScheduleExactAlarms: Boolean = true,
     val nextAlarmText: String = "No upcoming class alarm",
+    val debugSeedStatus: String? = null,
 )
 
 /** ViewModel backing [SettingsScreen] and one-time notification permission prompting. */
@@ -46,6 +49,7 @@ class SettingsViewModel @Inject constructor(
     private val alarmScheduler: AlarmScheduler,
     private val notificationHelper: NotificationHelper,
     private val widgetSyncTrigger: WidgetSyncTrigger,
+    private val debugSampleDataSeeder: DebugSampleDataSeeder,
 ) : ViewModel() {
 
     private data class SystemStatus(
@@ -56,11 +60,13 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val systemStatus = MutableStateFlow(SystemStatus())
+    private val debugSeedStatusFlow = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsPreferences.reminderPreferences,
         systemStatus,
-    ) { prefs: ReminderPreferences, system: SystemStatus ->
+        debugSeedStatusFlow,
+    ) { prefs: ReminderPreferences, system: SystemStatus, seedStatus: String? ->
         SettingsUiState(
             isLoaded = true,
             remindersEnabled = prefs.remindersEnabled,
@@ -70,6 +76,7 @@ class SettingsViewModel @Inject constructor(
             areNotificationsAllowed = system.areNotificationsAllowed,
             canScheduleExactAlarms = system.canScheduleExactAlarms,
             nextAlarmText = formatNextAlarm(prefs.remindersEnabled, system.nextAlarm),
+            debugSeedStatus = seedStatus,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -129,6 +136,19 @@ class SettingsViewModel @Inject constructor(
     fun refreshWidgetNow() {
         viewModelScope.launch {
             widgetSyncTrigger.onAttendanceMutated()
+        }
+    }
+
+    fun seed30DaysSampleData() {
+        if (!BuildConfig.DEBUG) return
+        viewModelScope.launch {
+            val result = debugSampleDataSeeder.seed30DaysSampleData()
+            debugSeedStatusFlow.value = if (result != null) {
+                "Seeded \"${result.semesterName}\" (${result.subjectCount} subjects, ${result.recordCount} records, ${result.holidayCount} holidays)."
+            } else {
+                null
+            }
+            refreshSystemStatus(reschedule = false)
         }
     }
 
