@@ -9,6 +9,10 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.ksvxydv.attendx.data.backup.BackupDocumentIO
+import io.github.ksvxydv.attendx.data.backup.BackupPreferencesStore
+import io.github.ksvxydv.attendx.data.backup.ContentResolverBackupDocumentIO
+import io.github.ksvxydv.attendx.data.backup.SettingsPreferencesBackupStore
 import io.github.ksvxydv.attendx.data.local.AttendXDatabase
 import io.github.ksvxydv.attendx.data.local.dao.AttendanceRecordDao
 import io.github.ksvxydv.attendx.data.local.dao.HolidayDao
@@ -64,4 +68,14 @@ abstract class RepositoryBindingsModule {
 
     @Binds
     abstract fun bindDateProvider(impl: SystemDateProvider): DateProvider
+
+    @Binds
+    abstract fun bindBackupPreferencesStore(
+        impl: SettingsPreferencesBackupStore,
+    ): BackupPreferencesStore
+
+    @Binds
+    abstract fun bindBackupDocumentIO(
+        impl: ContentResolverBackupDocumentIO,
+    ): BackupDocumentIO
 }

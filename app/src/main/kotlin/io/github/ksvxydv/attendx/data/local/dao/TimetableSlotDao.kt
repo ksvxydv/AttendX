@@ -29,6 +29,9 @@ interface TimetableSlotDao {
     )
     suspend fun getActiveBySemester(semesterId: String): List<TimetableSlotEntity>
 
+    @Query("SELECT * FROM timetable_slots ORDER BY subjectId ASC, dayOfWeek ASC, startTimeMinutes ASC")
+    suspend fun getAll(): List<TimetableSlotEntity>
+
     @Query("SELECT * FROM timetable_slots WHERE subjectId = :subjectId ORDER BY dayOfWeek ASC, startTimeMinutes ASC")
     fun observeBySubject(subjectId: String): Flow<List<TimetableSlotEntity>>
 
@@ -38,9 +41,15 @@ interface TimetableSlotDao {
     @Upsert
     suspend fun upsert(slot: TimetableSlotEntity)
 
+    @Upsert
+    suspend fun upsertAll(slots: List<TimetableSlotEntity>)
+
     @Query("UPDATE timetable_slots SET effectiveToEpochDay = :effectiveToEpochDay, updatedAt = :updatedAt WHERE id = :slotId")
     suspend fun closeSlot(slotId: String, effectiveToEpochDay: Long, updatedAt: Long)
 
     @Query("DELETE FROM timetable_slots WHERE id = :slotId")
     suspend fun deleteById(slotId: String): Int
+
+    @Query("DELETE FROM timetable_slots")
+    suspend fun deleteAll()
 }

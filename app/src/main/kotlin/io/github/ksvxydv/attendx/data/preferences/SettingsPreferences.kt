@@ -62,4 +62,14 @@ class SettingsPreferences @Inject constructor(
             prefs[Keys.NOTIFICATION_PROMPT_SHOWN] = true
         }
     }
+
+    suspend fun restoreReminderPreferences(
+        remindersEnabled: Boolean,
+        exactAlarmEnabled: Boolean,
+    ) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.REMINDERS_ENABLED] = remindersEnabled
+            prefs[Keys.EXACT_ALARM_ENABLED] = exactAlarmEnabled
+        }
+    }
 }

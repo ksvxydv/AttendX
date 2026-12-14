@@ -14,6 +14,9 @@ interface SubjectDao {
     @Query("SELECT * FROM subjects WHERE semesterId = :semesterId ORDER BY isArchived ASC, name ASC")
     fun observeBySemester(semesterId: String): Flow<List<SubjectEntity>>
 
+    @Query("SELECT * FROM subjects ORDER BY semesterId ASC, isArchived ASC, name ASC")
+    suspend fun getAll(): List<SubjectEntity>
+
     @Query("SELECT * FROM subjects WHERE semesterId = :semesterId ORDER BY isArchived ASC, name ASC")
     suspend fun getAllBySemester(semesterId: String): List<SubjectEntity>
 
@@ -26,11 +29,17 @@ interface SubjectDao {
     @Upsert
     suspend fun upsert(subject: SubjectEntity)
 
+    @Upsert
+    suspend fun upsertAll(subjects: List<SubjectEntity>)
+
     @Query("UPDATE subjects SET isArchived = :isArchived, updatedAt = :updatedAt WHERE id = :subjectId")
     suspend fun setArchived(subjectId: String, isArchived: Boolean, updatedAt: Long)
 
     @Query("DELETE FROM subjects WHERE id = :subjectId")
     suspend fun deleteById(subjectId: String): Int
+
+    @Query("DELETE FROM subjects")
+    suspend fun deleteAll()
 
     @Query(
         """
@@ -52,6 +61,9 @@ interface SubjectDao {
     )
     suspend fun getBaselinesBySemester(semesterId: String): List<SubjectBaselineEntity>
 
+    @Query("SELECT * FROM subject_baselines ORDER BY subjectId ASC, componentType ASC")
+    suspend fun getAllBaselines(): List<SubjectBaselineEntity>
+
     @Query("SELECT * FROM subject_baselines WHERE subjectId = :subjectId ORDER BY componentType ASC")
     fun observeBaselinesBySubject(subjectId: String): Flow<List<SubjectBaselineEntity>>
 
@@ -61,6 +73,12 @@ interface SubjectDao {
     @Upsert
     suspend fun upsertBaseline(baseline: SubjectBaselineEntity)
 
+    @Upsert
+    suspend fun upsertAllBaselines(baselines: List<SubjectBaselineEntity>)
+
     @Query("DELETE FROM subject_baselines WHERE subjectId = :subjectId AND componentType = :componentType")
     suspend fun deleteBaseline(subjectId: String, componentType: ComponentType): Int
+
+    @Query("DELETE FROM subject_baselines")
+    suspend fun deleteAllBaselines()
 }

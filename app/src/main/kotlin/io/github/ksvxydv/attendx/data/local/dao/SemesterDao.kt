@@ -18,11 +18,17 @@ interface SemesterDao {
     @Query("SELECT * FROM semesters WHERE isActive = 1 LIMIT 1")
     suspend fun getActive(): SemesterEntity?
 
+    @Query("SELECT * FROM semesters ORDER BY startDateEpochDay DESC")
+    suspend fun getAll(): List<SemesterEntity>
+
     @Query("SELECT * FROM semesters WHERE id = :semesterId LIMIT 1")
     suspend fun getById(semesterId: String): SemesterEntity?
 
     @Upsert
     suspend fun upsert(semester: SemesterEntity)
+
+    @Upsert
+    suspend fun upsertAll(semesters: List<SemesterEntity>)
 
     @Query("UPDATE semesters SET isActive = 0, updatedAt = :updatedAt WHERE isActive = 1")
     suspend fun clearActive(updatedAt: Long)
@@ -32,4 +38,7 @@ interface SemesterDao {
 
     @Query("DELETE FROM semesters WHERE id = :semesterId")
     suspend fun deleteById(semesterId: String): Int
+
+    @Query("DELETE FROM semesters")
+    suspend fun deleteAll()
 }

@@ -1,10 +1,14 @@
 package io.github.ksvxydv.attendx.ui.settings
 
+import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.ksvxydv.attendx.BuildConfig
+import io.github.ksvxydv.attendx.data.backup.BackupDocumentIO
+import io.github.ksvxydv.attendx.data.backup.BackupManager
+import io.github.ksvxydv.attendx.data.backup.BackupSummary
 import io.github.ksvxydv.attendx.data.debug.DebugSampleDataSeeder
 import io.github.ksvxydv.attendx.data.preferences.ReminderPreferences
 import io.github.ksvxydv.attendx.data.preferences.SettingsPreferences
@@ -12,11 +16,13 @@ import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
 import io.github.ksvxydv.attendx.platform.alarm.AlarmScheduler
 import io.github.ksvxydv.attendx.platform.alarm.ScheduledAlarmInfo
 import io.github.ksvxydv.attendx.platform.notification.NotificationHelper
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
@@ -25,7 +31,19 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
 
-/** UI state for reminder, notification permission, exact-alarm, and widget controls in Settings. */
+/** Status message displayed after exporting or importing a JSON backup. */
+data class BackupStatusMessage(
+    val text: String,
+    val isError: Boolean = false,
+)
+
+/** Validated backup awaiting user confirmation before replacing local data. */
+data class PendingImportPreview(
+    val rawJson: String,
+    val summary: BackupSummary,
+)
+
+/** UI state for reminder, notification permission, exact-alarm, widget, and backup controls in Settings. */
 data class SettingsUiState(
     val isLoaded: Boolean = false,
     val remindersEnabled: Boolean = true,
@@ -39,16 +57,21 @@ data class SettingsUiState(
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
     val canScheduleExactAlarms: Boolean = true,
     val nextAlarmText: String = "No upcoming class alarm",
+    val isBackupBusy: Boolean = false,
+    val backupStatus: BackupStatusMessage? = null,
+    val pendingImport: PendingImportPreview? = null,
     val debugSeedStatus: String? = null,
 )
 
-/** ViewModel backing [SettingsScreen] and one-time notification permission prompting. */
+/** ViewModel backing [SettingsScreen], SAF JSON backup export/import, and permission prompting. */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsPreferences: SettingsPreferences,
     private val alarmScheduler: AlarmScheduler,
     private val notificationHelper: NotificationHelper,
     private val widgetSyncTrigger: WidgetSyncTrigger,
+    private val backupManager: BackupManager,
+    private val backupDocumentIO: BackupDocumentIO,
     private val debugSampleDataSeeder: DebugSampleDataSeeder,
 ) : ViewModel() {
 
@@ -59,14 +82,22 @@ class SettingsViewModel @Inject constructor(
         val nextAlarm: ScheduledAlarmInfo? = null,
     )
 
+    private data class BackupUiState(
+        val isBusy: Boolean = false,
+        val status: BackupStatusMessage? = null,
+        val pendingImport: PendingImportPreview? = null,
+    )
+
     private val systemStatus = MutableStateFlow(SystemStatus())
+    private val backupUiState = MutableStateFlow(BackupUiState())
     private val debugSeedStatusFlow = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsPreferences.reminderPreferences,
         systemStatus,
+        backupUiState,
         debugSeedStatusFlow,
-    ) { prefs: ReminderPreferences, system: SystemStatus, seedStatus: String? ->
+    ) { prefs: ReminderPreferences, system: SystemStatus, backup: BackupUiState, seedStatus: String? ->
         SettingsUiState(
             isLoaded = true,
             remindersEnabled = prefs.remindersEnabled,
@@ -76,6 +107,9 @@ class SettingsViewModel @Inject constructor(
             areNotificationsAllowed = system.areNotificationsAllowed,
             canScheduleExactAlarms = system.canScheduleExactAlarms,
             nextAlarmText = formatNextAlarm(prefs.remindersEnabled, system.nextAlarm),
+            isBackupBusy = backup.isBusy,
+            backupStatus = backup.status,
+            pendingImport = backup.pendingImport,
             debugSeedStatus = seedStatus,
         )
     }.stateIn(
@@ -137,6 +171,105 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             widgetSyncTrigger.onAttendanceMutated()
         }
+    }
+
+    fun suggestedBackupFileName(): String =
+        "attendx-backup-${LocalDate.now()}.json"
+
+    fun exportBackupToUri(uri: Uri) {
+        viewModelScope.launch {
+            backupUiState.update { it.copy(isBusy = true, status = null) }
+            try {
+                val export = backupManager.exportJson()
+                backupDocumentIO.writeText(uri, export.json)
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        status = BackupStatusMessage(
+                            text = "Exported ${export.summary.semesterCount} semesters, ${export.summary.subjectCount} subjects, and ${export.summary.attendanceRecordCount} records.",
+                        ),
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        status = BackupStatusMessage(
+                            text = e.message ?: "Failed to export backup.",
+                            isError = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun prepareImportFromUri(uri: Uri) {
+        viewModelScope.launch {
+            backupUiState.update { it.copy(isBusy = true, status = null, pendingImport = null) }
+            try {
+                val rawJson = backupDocumentIO.readText(uri)
+                val summary = backupManager.inspectJson(rawJson)
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        pendingImport = PendingImportPreview(
+                            rawJson = rawJson,
+                            summary = summary,
+                        ),
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        status = BackupStatusMessage(
+                            text = e.message ?: "Unable to read or validate backup file.",
+                            isError = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmPendingImport() {
+        val pending = backupUiState.value.pendingImport ?: return
+        viewModelScope.launch {
+            backupUiState.update { it.copy(isBusy = true, pendingImport = null, status = null) }
+            try {
+                val summary = backupManager.importJson(pending.rawJson)
+                refreshSystemStatus(reschedule = false)
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        status = BackupStatusMessage(
+                            text = "Restored ${summary.semesterCount} semesters, ${summary.subjectCount} subjects, and ${summary.attendanceRecordCount} records.",
+                        ),
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                backupUiState.update {
+                    it.copy(
+                        isBusy = false,
+                        status = BackupStatusMessage(
+                            text = e.message ?: "Failed to restore backup.",
+                            isError = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun cancelPendingImport() {
+        backupUiState.update { it.copy(pendingImport = null) }
     }
 
     fun seed30DaysSampleData() {

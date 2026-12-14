@@ -18,19 +18,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -75,6 +79,22 @@ fun SettingsScreen(
     ) {
         viewModel.markNotificationPromptShown()
         viewModel.refreshSystemStatus(reschedule = true)
+    }
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.exportBackupToUri(uri)
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.prepareImportFromUri(uri)
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -334,7 +354,7 @@ fun SettingsScreen(
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Text(
-                        text = "Home Screen Widget & Backups",
+                        text = "Home Screen Widget",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -385,9 +405,85 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
+            }
+        }
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Backup,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Backup & Restore",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Text(
+                    text = "Export a versioned JSON backup of all semesters, subjects, timetable slots, holidays, and attendance records, or restore from an earlier backup file.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            exportBackupLauncher.launch(viewModel.suggestedBackupFileName())
+                        },
+                        enabled = !uiState.isBackupBusy,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Export JSON")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            importBackupLauncher.launch(
+                                arrayOf(
+                                    "application/json",
+                                    "text/plain",
+                                    "application/octet-stream",
+                                ),
+                            )
+                        },
+                        enabled = !uiState.isBackupBusy,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Import JSON")
+                    }
+                }
+                if (uiState.isBackupBusy) {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                uiState.backupStatus?.let { status ->
+                    Text(
+                        text = status.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (status.isError) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
                 HorizontalDivider()
                 Text(
-                    text = "Automatic Android Auto Backup is enabled (excluding WorkManager internals).",
+                    text = "Automatic Android Auto Backup is enabled for your attendance database and preferences (excluding WorkManager background jobs).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -441,6 +537,35 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+
+    uiState.pendingImport?.let { pending ->
+        val summary = pending.summary
+        AlertDialog(
+            onDismissRequest = viewModel::cancelPendingImport,
+            title = { Text("Restore Backup?") },
+            text = {
+                Text(
+                    "This will replace all current local data with:\n" +
+                        "• ${summary.semesterCount} semesters\n" +
+                        "• ${summary.subjectCount} subjects\n" +
+                        "• ${summary.baselineCount} baselines\n" +
+                        "• ${summary.timetableSlotCount} timetable slots\n" +
+                        "• ${summary.attendanceRecordCount} attendance records\n" +
+                        "• ${summary.holidayCount} holidays",
+                )
+            },
+            confirmButton = {
+                Button(onClick = viewModel::confirmPendingImport) {
+                    Text("Replace & Restore")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelPendingImport) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 

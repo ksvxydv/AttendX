@@ -31,6 +31,9 @@ interface AttendanceRecordDao {
     )
     suspend fun getBySemester(semesterId: String): List<AttendanceRecordEntity>
 
+    @Query("SELECT * FROM attendance_records ORDER BY dateEpochDay DESC, updatedAt DESC")
+    suspend fun getAll(): List<AttendanceRecordEntity>
+
     @Query("SELECT * FROM attendance_records WHERE subjectId = :subjectId ORDER BY dateEpochDay DESC, updatedAt DESC")
     fun observeBySubject(subjectId: String): Flow<List<AttendanceRecordEntity>>
 
@@ -49,6 +52,9 @@ interface AttendanceRecordDao {
     @Upsert
     suspend fun upsert(record: AttendanceRecordEntity)
 
+    @Upsert
+    suspend fun upsertAll(records: List<AttendanceRecordEntity>)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStrict(record: AttendanceRecordEntity)
 
@@ -57,4 +63,7 @@ interface AttendanceRecordDao {
 
     @Query("DELETE FROM attendance_records WHERE id = :recordId")
     suspend fun deleteById(recordId: String): Int
+
+    @Query("DELETE FROM attendance_records")
+    suspend fun deleteAll()
 }
