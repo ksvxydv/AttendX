@@ -17,13 +17,24 @@
 
 ## Features
 
-- **Today Dashboard** — One-tap **Present**, **Absent**, **Cancelled**, and **Excused** marking with live safe-skip and recovery indicators, plus animated generative status visuals for free days, 100% attendance, missed days, and cancelled days.
-- **Subjects & Weekly Timetable** — Organize **Lecture (`L`)**, **Tutorial (`T`)**, and **Practical (`P`)** sessions with equal per-class weightage, mid-semester baseline support, extra class logging, and history-preserving timetable edits.
-- **Color-Coded Calendar** — Inspect and edit past attendance at a glance with clear status indicators (**Green** Present, **Red** Absent, **Light Blue** Cancelled, **Grey** Scheduled/Unmarked) and whole-day holiday or cancellation controls.
-- **Analytics & Semester-End Projections** — Track weekly and monthly attendance trends with interactive charts, remaining class counts, maximum possible percentage, and per-subject skip/attend forecasts.
-- **Smart Reminders & Home Screen Widget** — Class-end notifications with inline attendance marking and a quick **Join Meeting** action, paired with a **Jetpack Glance** home screen widget.
-- **Obsidian Dark & Clean Light Themes** — True-black obsidian dark mode with a custom geometric vector icon set, alongside a crisp light mode switchable anytime in Settings.
-- **100% Offline & Private** — All data stays locally on your device in a Room database with versioned JSON export/import backup. No accounts, no ads, no tracking.
+- **Today Dashboard** — Orbital attendance summary ring, unmarked past-class catch-up sheet, one-tap **Present**, **Absent**, **Cancelled**, and **Excused** marking, live safe-skip/recovery badges, optional **Join Meeting** links, extra class logging, and animated Canvas visuals for free, perfect, missed, and cancelled days.
+- **Subjects & Weekly Timetable** — Organize **Lecture (`L`)**, **Tutorial (`T`)**, and **Practical (`P`)** sessions with integer class weighting, per-subject target overrides, priority pinning, live search, mid-semester baseline support, and history-preserving timetable edits.
+- **Color-Coded Calendar** — Inspect and edit past attendance with status indicators (**Green** Present, **Red** Absent, **Light Blue** Cancelled, **Violet** Holiday, **Grey** Scheduled/Unmarked), holiday date ranges, and one-tap whole-day cancellation.
+- **Analytics & Semester-End Projections** — Track weekly and monthly attendance trends with Vico line charts alongside semester-end remaining class counts, max possible percentage, and per-subject skip/attend forecasts.
+- **Smart Reminders & Home Screen Widget** — Class-end notifications with inline **Present / Absent / Cancelled** marking and a **Join Meeting** action, paired with a **Jetpack Glance** home screen widget.
+- **Obsidian Dark & Monochrome Light Themes** — True-black Obsidian Dark command centre (`#000000`) and crisp monochrome Cosmos Studio Light mode (`#111215` obsidian ink with airy elevated surfaces), switchable (`System` / `Light` / `Dark`) in Settings.
+- **Physics-Driven Motion & Tactile Craft** — Spring-gliding `56dp × 32dp` icon-only bottom-nav capsule, 105° `SkeletonHandoff` reveals, `GlidingSegmentedControl`, `SquashSwitch`, `VelocityTiltSlider`, `HoldToConfirmButton`, `PulseConfirmButton`, `MorphingProgressButton`, `LiquidHeartButton`, and reduced-motion accessibility fallbacks.
+- **100% Offline & Private** — All data stays locally in a Room database (`JournalMode.TRUNCATE`) with Android Auto Backup and manual versioned JSON export/import via Storage Access Framework (SAF). No accounts, no ads, no tracking.
+
+---
+
+## What's New in v1.1.0
+
+- Added a physics-driven Compose motion system across navigation, switches, sliders, segmented controls, progress/confirmation buttons, search expansion, and `SkeletonHandoff` transitions.
+- Redesigned the floating bottom navigation bar with a `56dp × 32dp` icon-only capsule pill and asymmetric directional Tab Pill Glide physics.
+- Restored a clean monochrome Cosmos Studio Light Mode (`#111215` obsidian ink, elevated white-to-mist hero panels, pure white FABs, and disciplined single-primary button hierarchy).
+- Enforced 1:1 coordinate parity in `SkeletonHandoff` across Today, Subjects, Analytics, and the debug-only Motion & Craft Lab.
+- Improved modal bottom-sheet upward-pull stability and Today empty-state FAB clearance.
 
 ---
 
@@ -49,7 +60,7 @@
 ## Building from Source
 
 ```bash
-git clone [https://github.com/ksvxydv/AttendX.git](https://github.com/ksvxydv/AttendX.git)
+git clone https://github.com/ksvxydv/AttendX.git
 cd AttendX
 ./gradlew assembleDebug
 ```
