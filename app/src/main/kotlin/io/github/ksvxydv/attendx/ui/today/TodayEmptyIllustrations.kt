@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,6 +90,7 @@ fun TodayContextualIllustrationCard(
     StripeCard(
         modifier = modifier,
         borderColor = accentBorder,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -97,9 +99,9 @@ fun TodayContextualIllustrationCard(
         ) {
             TodayAnimatedIllustration(
                 state = state,
-                modifier = Modifier.size(width = 220.dp, height = 140.dp),
+                modifier = Modifier.size(width = 200.dp, height = 104.dp),
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = state.title,
                 style = MaterialTheme.typography.titleMedium,
@@ -107,7 +109,7 @@ fun TodayContextualIllustrationCard(
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitleOverride ?: state.subtitle,
                 style = MaterialTheme.typography.bodyMedium,

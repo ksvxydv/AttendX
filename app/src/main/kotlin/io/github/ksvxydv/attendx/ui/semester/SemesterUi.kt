@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -21,20 +22,17 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -50,15 +48,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.ksvxydv.attendx.domain.model.ExcusedPolicy
 import io.github.ksvxydv.attendx.domain.model.Semester
+import io.github.ksvxydv.attendx.ui.components.AttendXAlertDialog
 import io.github.ksvxydv.attendx.ui.components.AttendXDatePickerDialog
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.AttendXModalBottomSheet
 import io.github.ksvxydv.attendx.ui.components.CosmicHeroPanel
 import io.github.ksvxydv.attendx.ui.components.DatePickerField
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.MaskedReveal
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmState
+import io.github.ksvxydv.attendx.ui.components.motion.VelocityTiltSlider
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
-import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** First-launch onboarding screen shown when no active semester is configured. */
 @Composable
@@ -89,36 +94,53 @@ fun SemesterOnboardingScreen(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            CosmicHeroPanel {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color.White.copy(alpha = 0.08f),
-                        contentColor = extColors.cyanHighlight,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+            MaskedReveal(replayKey = "onboarding_hero") {
+                CosmicHeroPanel {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Icon(
-                            imageVector = AttendXIcons.SubjectsOutlined,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .padding(12.dp)
-                                .size(28.dp),
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Welcome to AttendX",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = extColors.heroContent,
-                        )
-                        Text(
-                            text = "Set up your active semester to launch your command centre.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = extColors.heroMuted,
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (extColors.isDark) {
+                                Color.White.copy(alpha = 0.08f)
+                            } else {
+                                Color(0xFFF1F3F6)
+                            },
+                            contentColor = if (extColors.isDark) {
+                                extColors.cyanHighlight
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (extColors.isDark) {
+                                    Color.White.copy(alpha = 0.14f)
+                                } else {
+                                    Color(0xFFE2E8F0)
+                                },
+                            ),
+                        ) {
+                            Icon(
+                                imageVector = AttendXIcons.SubjectsOutlined,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .padding(12.dp)
+                                    .size(28.dp),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = "Welcome to AttendX",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = extColors.heroContent,
+                            )
+                            Text(
+                                text = "Set up your active semester to launch your command centre.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = extColors.heroMuted,
+                            )
+                        }
                     }
                 }
             }
@@ -180,7 +202,6 @@ fun SemesterOnboardingScreen(
 }
 
 /** Modal bottom sheet for switching active semesters or creating/editing a semester. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SemesterSwitcherSheet(
     uiState: SemesterUiState,
@@ -196,20 +217,15 @@ fun SemesterSwitcherSheet(
         makeActive: Boolean,
     ) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var editingSemester by remember { mutableStateOf<Semester?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
 
-    val extColors = AttendXThemeTokens.colors
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
-    ) {
+    AttendXModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -223,7 +239,10 @@ fun SemesterSwitcherSheet(
                     text = "Semesters",
                     style = MaterialTheme.typography.titleLarge,
                 )
-                OutlinedButton(onClick = { showCreateDialog = true }) {
+                OutlinedButton(
+                    onClick = { showCreateDialog = true },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Icon(
                         imageVector = AttendXIcons.Plus,
                         contentDescription = null,
@@ -309,7 +328,6 @@ fun SemesterSwitcherSheet(
             onDismiss = { showCreateDialog = false },
             onSave = { name, start, end, target, policy ->
                 onSaveSemester(null, name, start, end, target, policy, true)
-                showCreateDialog = false
             },
         )
     }
@@ -329,7 +347,6 @@ fun SemesterSwitcherSheet(
                     policy,
                     targetSemester.isActive,
                 )
-                editingSemester = null
             },
         )
     }
@@ -348,7 +365,7 @@ private fun SemesterEditorDialog(
         excusedPolicy: ExcusedPolicy,
     ) -> Unit,
 ) {
-    AlertDialog(
+    AttendXAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(if (initialSemester == null) "New Semester" else "Edit Semester")
@@ -361,6 +378,7 @@ private fun SemesterEditorDialog(
                     submitLabel = if (initialSemester == null) "Create Semester" else "Save Changes",
                     onSubmit = onSave,
                     onCancel = onDismiss,
+                    onConfirmedDismiss = onDismiss,
                 )
             }
         },
@@ -381,6 +399,7 @@ private fun SemesterFormFields(
         excusedPolicy: ExcusedPolicy,
     ) -> Unit,
     onCancel: (() -> Unit)? = null,
+    onConfirmedDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by rememberSaveable(initialSemester?.id) {
@@ -402,6 +421,15 @@ private fun SemesterFormFields(
     var pickingStartDate by remember { mutableStateOf(false) }
     var pickingEndDate by remember { mutableStateOf(false) }
     var attemptedSubmit by remember { mutableStateOf(false) }
+    var saveState by remember { mutableStateOf(PulseConfirmState.IDLE) }
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(saveState) {
+        if (saveState == PulseConfirmState.CONFIRMED && onConfirmedDismiss != null) {
+            delay(if (reducedMotion) 140L else 420L)
+            onConfirmedDismiss()
+        }
+    }
 
     val nameError = attemptedSubmit && name.trim().isEmpty()
     val dateOrderError = endEpochDay < startEpochDay
@@ -468,10 +496,10 @@ private fun SemesterFormFields(
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Slider(
-                value = targetPercent.toFloat(),
-                onValueChange = { targetPercent = it.roundToInt().coerceIn(1, 100) },
-                valueRange = 1f..100f,
+            VelocityTiltSlider(
+                value = targetPercent,
+                onValueChange = { targetPercent = it.coerceIn(1, 100) },
+                valueRange = 1..100,
             )
         }
 
@@ -528,12 +556,17 @@ private fun SemesterFormFields(
             if (onCancel != null) {
                 TextButton(
                     onClick = onCancel,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                 ) {
                     Text("Cancel")
                 }
             }
-            Button(
+            PulseConfirmButton(
+                text = submitLabel,
+                confirmedText = "Saved",
+                state = saveState,
                 onClick = {
                     attemptedSubmit = true
                     if (name.trim().isNotEmpty() && endEpochDay >= startEpochDay) {
@@ -544,15 +577,15 @@ private fun SemesterFormFields(
                             targetPercent,
                             excusedPolicy,
                         )
+                        if (onConfirmedDismiss != null) {
+                            saveState = PulseConfirmState.CONFIRMED
+                        }
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp),
-            ) {
-                Text(submitLabel, style = MaterialTheme.typography.labelLarge)
-            }
+            )
         }
     }
 

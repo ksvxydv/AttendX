@@ -12,14 +12,20 @@ import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.domain.model.Subject
 import io.github.ksvxydv.attendx.domain.model.SubjectBaseline
 import io.github.ksvxydv.attendx.ui.components.SubjectColorPalette
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
@@ -50,6 +56,9 @@ class SubjectsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val showArchivedFlow = MutableStateFlow(false)
+    private val optimisticArchiveOverrides = MutableStateFlow<Map<String, Pair<String, Boolean>>>(emptyMap())
+    private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
 
     val uiState: StateFlow<SubjectsUiState> = combine(
         repository.observeActiveSemester().flatMapLatest { semester ->
@@ -60,7 +69,17 @@ class SubjectsViewModel @Inject constructor(
                     repository.observeSubjects(semester.id),
                     repository.observeBaselines(semester.id),
                     repository.observeRecordsBySemester(semester.id),
-                ) { subjects, baselines, records ->
+                    optimisticArchiveOverrides,
+                ) { rawSubjects, baselines, records, archiveOverrides ->
+                    val subjects = if (archiveOverrides.isEmpty()) {
+                        rawSubjects
+                    } else {
+                        rawSubjects.map { subject ->
+                            archiveOverrides[subject.id]?.let { (_, archived) ->
+                                subject.copy(isArchived = archived)
+                            } ?: subject
+                        }
+                    }
                     val items = subjects.map { subject ->
                         val subjectBaselines = baselines.filter { it.subjectId == subject.id }
                         val summary = AttendanceCalculator.calculateForSubject(
@@ -100,8 +119,25 @@ class SubjectsViewModel @Inject constructor(
     }
 
     fun setSubjectArchived(subjectId: String, archived: Boolean) {
+        val opId = UUID.randomUUID().toString()
+        optimisticArchiveOverrides.update { current ->
+            current + (subjectId to (opId to archived))
+        }
         viewModelScope.launch {
-            repository.setSubjectArchived(subjectId, archived)
+            try {
+                repository.setSubjectArchived(subjectId, archived)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit(
+                    if (archived) "Couldn't archive subject. Reverted." else "Couldn't unarchive subject. Reverted.",
+                )
+            } finally {
+                optimisticArchiveOverrides.update { current ->
+                    if (current[subjectId]?.first == opId) current - subjectId else current
+                }
+            }
         }
     }
 }

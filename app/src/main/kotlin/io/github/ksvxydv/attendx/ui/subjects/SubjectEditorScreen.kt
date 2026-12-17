@@ -1,5 +1,12 @@
 package io.github.ksvxydv.attendx.ui.subjects
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -28,8 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,9 +59,15 @@ import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.IntegerOutlinedField
 import io.github.ksvxydv.attendx.ui.components.StripeCard
 import io.github.ksvxydv.attendx.ui.components.SubjectColorPalette
+import io.github.ksvxydv.attendx.ui.components.motion.BlurCrossfadeIcon
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmState
+import io.github.ksvxydv.attendx.ui.components.motion.SquashSwitch
+import io.github.ksvxydv.attendx.ui.components.motion.VelocityTiltSlider
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
-import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Add/Edit Subject screen supporting color tag, meeting URL, target override, and baselines. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,6 +101,15 @@ fun SubjectEditorScreen(
     val attendedInputs = remember { mutableStateMapOf<ComponentType, String>() }
     val totalInputs = remember { mutableStateMapOf<ComponentType, String>() }
     var attemptedSubmit by remember { mutableStateOf(false) }
+    var saveState by remember { mutableStateOf(PulseConfirmState.IDLE) }
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(saveState) {
+        if (saveState == PulseConfirmState.CONFIRMED) {
+            delay(if (reducedMotion) 140L else 480L)
+            onNavigateBack()
+        }
+    }
 
     val initKey = existing?.id ?: "new"
     LaunchedEffect(initKey, uiState.existingBaselines.size) {
@@ -180,44 +200,59 @@ fun SubjectEditorScreen(
                 style = MaterialTheme.typography.titleMedium,
             )
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 SubjectColorPalette.forEach { swatch ->
                     val selected = colorArgb == swatch
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(Color(swatch))
-                            .then(
-                                if (selected) {
-                                    Modifier.border(
-                                        width = 3.dp,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        shape = CircleShape,
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
                             .clickable { colorArgb = swatch },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (selected) {
-                            Icon(
-                                imageVector = AttendXIcons.Check,
-                                contentDescription = "Selected color",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(Color(swatch))
+                                .then(
+                                    if (selected) {
+                                        Modifier.border(
+                                            width = 3.dp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            shape = CircleShape,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    imageVector = AttendXIcons.Check,
+                                    contentDescription = "Selected color",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        StripeCard {
+        StripeCard(
+            modifier = Modifier.animateContentSize(
+                animationSpec = if (reducedMotion) {
+                    tween(durationMillis = 120)
+                } else {
+                    spring(dampingRatio = 0.8f, stiffness = 380f)
+                },
+            ),
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -239,33 +274,44 @@ fun SubjectEditorScreen(
                             color = extColors.muted,
                         )
                     }
-                    Switch(
+                    SquashSwitch(
                         checked = useCustomTarget,
                         onCheckedChange = { useCustomTarget = it },
                     )
                 }
 
-                if (useCustomTarget) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "Target",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "$targetPercent%",
-                            style = AttendXMetricText.Title,
-                            color = MaterialTheme.colorScheme.primary,
+                AnimatedVisibility(
+                    visible = useCustomTarget,
+                    enter = if (reducedMotion) {
+                        fadeIn(tween(120))
+                    } else {
+                        fadeIn(tween(durationMillis = 180, delayMillis = 60)) +
+                            slideInVertically(tween(durationMillis = 180, delayMillis = 60)) { 12 }
+                    },
+                    exit = fadeOut(tween(durationMillis = 100)),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Target",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "$targetPercent%",
+                                style = AttendXMetricText.Title,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        VelocityTiltSlider(
+                            value = targetPercent,
+                            onValueChange = { targetPercent = it.coerceIn(1, 100) },
+                            valueRange = 1..100,
                         )
                     }
-                    Slider(
-                        value = targetPercent.toFloat(),
-                        onValueChange = { targetPercent = it.roundToInt().coerceIn(1, 100) },
-                        valueRange = 1f..100f,
-                    )
                 }
             }
         }
@@ -329,14 +375,13 @@ fun SubjectEditorScreen(
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, extColors.border),
             ) {
-                Icon(
-                    imageVector = if (existing.isArchived) {
-                        AttendXIcons.Unarchive
-                    } else {
-                        AttendXIcons.Archive
-                    },
+                BlurCrossfadeIcon(
+                    targetState = existing.isArchived,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    iconSize = 18.dp,
+                    iconProvider = { archived ->
+                        if (archived) AttendXIcons.Unarchive else AttendXIcons.Archive
+                    },
                 )
                 Spacer(modifier = Modifier.size(8.dp))
                 Text(
@@ -363,10 +408,14 @@ fun SubjectEditorScreen(
             ) {
                 Text("Cancel", style = MaterialTheme.typography.labelLarge)
             }
-            Button(
+            PulseConfirmButton(
+                text = if (existing == null) "Save Subject" else "Update Subject",
+                confirmedText = if (existing == null) "Saved" else "Updated",
+                state = saveState,
                 onClick = {
                     attemptedSubmit = true
                     if (name.trim().isNotEmpty() && !hasBaselineError) {
+                        saveState = PulseConfirmState.SAVING
                         val baselineMap = ComponentType.entries.associateWith { type ->
                             val attended = attendedInputs[type]?.toIntOrNull() ?: 0
                             val total = totalInputs[type]?.toIntOrNull() ?: 0
@@ -380,20 +429,14 @@ fun SubjectEditorScreen(
                             colorArgb = colorArgb,
                             targetPercentOverride = if (useCustomTarget) targetPercent else null,
                             baselines = baselineMap,
-                            onSaved = onNavigateBack,
+                            onSaved = { saveState = PulseConfirmState.CONFIRMED },
                         )
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp),
-            ) {
-                Text(
-                    text = if (existing == null) "Save Subject" else "Update Subject",
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+            )
         }
 
         Spacer(modifier = Modifier.height(16.dp))

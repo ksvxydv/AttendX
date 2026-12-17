@@ -12,6 +12,7 @@ import io.github.ksvxydv.attendx.data.repository.DateProvider
 import io.github.ksvxydv.attendx.data.repository.EpochClock
 import io.github.ksvxydv.attendx.data.repository.WidgetSyncTrigger
 import io.github.ksvxydv.attendx.domain.AttendanceStanding
+import io.github.ksvxydv.attendx.domain.TimetableExpander
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
 import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.ExcusedPolicy
@@ -251,6 +252,107 @@ class Phase3ViewModelsTest {
         // Same-day delete/close must work cleanly and keep attendance history intact
         timetableVm.deleteSlot(editedState.selectedDaySlots.single().slot)
         timetableVm.uiState.awaitState { it.selectedDaySlots.isEmpty() }
+        assertEquals(1, repository.observeRecordsBySubject("sub-1").first().size)
+    }
+
+    @Test
+    fun timetableViewModel_removingSlotCreatedTodayOrFutureClearsScheduleImmediatelyWhilePreservingOlderHistory() = runTest {
+        repository.upsertSemester(
+            Semester(
+                id = "sem-1",
+                name = "Spring 2026",
+                startDateEpochDay = monday,
+                endDateEpochDay = monday + 60,
+            ),
+        )
+        repository.upsertSubject(
+            Subject(
+                id = "sub-1",
+                semesterId = "sem-1",
+                name = "Compilers",
+                colorArgb = 0xFF38BDF8,
+            ),
+        )
+        // Older slot with past attendance on Monday
+        val pastSlot = TimetableSlot(
+            id = "slot-past",
+            subjectId = "sub-1",
+            componentType = ComponentType.LECTURE,
+            units = 1,
+            dayOfWeek = DayOfWeek.WEDNESDAY.value,
+            startTimeMinutes = 540,
+            endTimeMinutes = 600,
+            effectiveFromEpochDay = monday,
+        )
+        repository.upsertSlot(pastSlot)
+        repository.mark(
+            subjectId = "sub-1",
+            componentType = ComponentType.LECTURE,
+            slotId = "slot-past",
+            dateEpochDay = monday,
+            status = AttendanceStatus.PRESENT,
+            unitsSnapshot = 1,
+        )
+
+        val timetableVm = TimetableViewModel(repository, dateProvider)
+        timetableVm.uiState.awaitState { it.selectedDaySlots.size == 1 }
+
+        // Add a brand new slot effective today (Wednesday) and a future-dated slot
+        timetableVm.addSlot(
+            subjectId = "sub-1",
+            componentType = ComponentType.TUTORIAL,
+            units = 1,
+            dayOfWeek = DayOfWeek.WEDNESDAY.value,
+            startTimeMinutes = 660,
+            endTimeMinutes = 720,
+            roomNumber = "TR-1",
+            effectiveFromEpochDay = wednesday,
+        )
+        timetableVm.addSlot(
+            subjectId = "sub-1",
+            componentType = ComponentType.LAB,
+            units = 2,
+            dayOfWeek = DayOfWeek.WEDNESDAY.value,
+            startTimeMinutes = 780,
+            endTimeMinutes = 900,
+            roomNumber = "Lab-1",
+            effectiveFromEpochDay = wednesday + 3L,
+        )
+
+        val populated = timetableVm.uiState.awaitState { it.selectedDaySlots.size == 3 }
+        val todayCreatedSlot = populated.selectedDaySlots.first { it.slot.componentType == ComponentType.TUTORIAL }.slot
+        val futureCreatedSlot = populated.selectedDaySlots.first { it.slot.componentType == ComponentType.LAB }.slot
+
+        // Removing slots created today or for future dates immediately removes them from today & future schedules
+        timetableVm.deleteSlot(todayCreatedSlot)
+        timetableVm.deleteSlot(futureCreatedSlot)
+        val afterNewDeletes = timetableVm.uiState.awaitState { it.selectedDaySlots.size == 1 }
+        assertEquals("slot-past", afterNewDeletes.selectedDaySlots.single().slot.id)
+
+        val activeAfterNewDeletes = repository.observeActiveSlots("sem-1").first()
+        assertEquals(listOf("slot-past"), activeAfterNewDeletes.map { it.id })
+
+        val futureOccurrences = TimetableExpander.expand(
+            slots = activeAfterNewDeletes,
+            holidays = emptyList(),
+            fromEpochDay = wednesday,
+            toEpochDay = wednesday + 21L,
+        )
+        assertTrue(futureOccurrences.all { it.slot.id == "slot-past" })
+
+        // Removing the older slot closes it before today and preserves its past attendance record
+        timetableVm.deleteSlot(pastSlot)
+        timetableVm.uiState.awaitState { it.selectedDaySlots.isEmpty() }
+
+        val closedPastSlot = repository.observeActiveSlots("sem-1").first().single { it.id == "slot-past" }
+        assertEquals(wednesday - 1L, closedPastSlot.effectiveToEpochDay)
+        val todayAndFuture = TimetableExpander.expand(
+            slots = listOf(closedPastSlot),
+            holidays = emptyList(),
+            fromEpochDay = wednesday,
+            toEpochDay = wednesday + 21L,
+        )
+        assertTrue(todayAndFuture.isEmpty())
         assertEquals(1, repository.observeRecordsBySubject("sub-1").first().size)
     }
 

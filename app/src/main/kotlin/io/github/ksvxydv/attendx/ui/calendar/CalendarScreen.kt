@@ -33,10 +33,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
 import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.Holiday
+import io.github.ksvxydv.attendx.ui.components.AttendXAlertDialog
 import io.github.ksvxydv.attendx.ui.components.AttendXDatePickerDialog
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
@@ -61,8 +66,13 @@ import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.DatePickerField
 import io.github.ksvxydv.attendx.ui.components.ExtraClassBottomSheet
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmState
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
+import io.github.ksvxydv.attendx.ui.components.motion.rubberBandOverscroll
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
+import kotlinx.coroutines.delay
 import java.time.YearMonth
 
 /** Calendar History screen for date-level attendance editing, holidays, and day cancellations. */
@@ -72,8 +82,15 @@ fun CalendarScreen(
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
     var showAddHolidayDialog by remember { mutableStateOf(false) }
     var showExtraClassSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.errorEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     if (uiState.isLoading) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -82,11 +99,20 @@ fun CalendarScreen(
         return
     }
 
-    LazyColumn(
+    Scaffold(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .rubberBandOverscroll(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
         item(key = "calendar_grid") {
             MonthCalendarCard(
                 month = uiState.displayedMonth,
@@ -177,6 +203,7 @@ fun CalendarScreen(
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.height(16.dp))
         }
+        }
     }
 
     if (showAddHolidayDialog) {
@@ -185,7 +212,6 @@ fun CalendarScreen(
             onDismiss = { showAddHolidayDialog = false },
             onSave = { label, start, end ->
                 viewModel.upsertHoliday(label, start, end)
-                showAddHolidayDialog = false
             },
         )
     }
@@ -203,7 +229,6 @@ fun CalendarScreen(
                     status = status,
                     note = note,
                 )
-                showExtraClassSheet = false
             },
         )
     }
@@ -251,7 +276,10 @@ private fun MonthCalendarCard(
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    TextButton(onClick = onJumpToToday) {
+                    TextButton(
+                        onClick = onJumpToToday,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
                         Text(
                             text = "Today",
                             style = MaterialTheme.typography.labelMedium,
@@ -484,7 +512,10 @@ private fun SelectedDayHeader(
                 }
             }
             if (canAddExtra) {
-                TextButton(onClick = onAddExtra) {
+                TextButton(
+                    onClick = onAddExtra,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     val accent = if (AttendXThemeTokens.colors.isDark) {
                         AttendXThemeTokens.colors.cyanHighlight
                     } else {
@@ -613,7 +644,10 @@ private fun HolidayRangesSection(
                     text = "Holiday Ranges",
                     style = MaterialTheme.typography.titleMedium,
                 )
-                TextButton(onClick = onAddHoliday) {
+                TextButton(
+                    onClick = onAddHoliday,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
                     Icon(
                         imageVector = AttendXIcons.Plus,
                         contentDescription = null,
@@ -680,11 +714,20 @@ private fun AddHolidayDialog(
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
     var attempted by remember { mutableStateOf(false) }
+    var saveState by remember { mutableStateOf(PulseConfirmState.IDLE) }
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(saveState) {
+        if (saveState == PulseConfirmState.CONFIRMED) {
+            delay(if (reducedMotion) 140L else 420L)
+            onDismiss()
+        }
+    }
 
     val labelError = attempted && label.trim().isEmpty()
     val rangeError = endEpochDay < startEpochDay
 
-    AlertDialog(
+    AttendXAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Holiday Range") },
         text = {
@@ -731,20 +774,24 @@ private fun AddHolidayDialog(
             }
         },
         confirmButton = {
-            Button(
+            PulseConfirmButton(
+                text = "Save",
+                confirmedText = "Saved",
+                state = saveState,
                 onClick = {
                     attempted = true
                     if (label.trim().isNotEmpty() && !rangeError) {
                         onSave(label.trim(), startEpochDay, endEpochDay)
+                        saveState = PulseConfirmState.CONFIRMED
                     }
                 },
-                shape = RoundedCornerShape(8.dp),
-            ) {
-                Text("Save")
-            }
+            )
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
                 Text("Cancel")
             }
         },

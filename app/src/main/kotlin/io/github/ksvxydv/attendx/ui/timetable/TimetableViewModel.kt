@@ -77,7 +77,9 @@ class TimetableViewModel @Inject constructor(
                     val activeSubjects = subjects.filter { !it.isArchived }
                     val subjectMap = activeSubjects.associateBy { it.id }
                     val currentSlots = slots.filter { slot ->
-                        slot.effectiveToEpochDay == null || slot.effectiveToEpochDay >= todayEpochDay
+                        val effectiveTo = slot.effectiveToEpochDay
+                        effectiveTo == null ||
+                            (effectiveTo >= todayEpochDay && effectiveTo >= slot.effectiveFromEpochDay)
                     }
                     val grouped = currentSlots
                         .mapNotNull { slot ->
@@ -180,13 +182,8 @@ class TimetableViewModel @Inject constructor(
     }
 
     fun deleteSlot(slot: TimetableSlot) {
-        val closeEpochDay = if (todayEpochDay > slot.effectiveFromEpochDay) {
-            todayEpochDay - 1L
-        } else {
-            slot.effectiveFromEpochDay - 1L
-        }
         viewModelScope.launch {
-            repository.closeSlot(slotId = slot.id, effectiveToEpochDay = closeEpochDay)
+            repository.removeOrCloseSlot(slot = slot, todayEpochDay = todayEpochDay)
         }
     }
 }

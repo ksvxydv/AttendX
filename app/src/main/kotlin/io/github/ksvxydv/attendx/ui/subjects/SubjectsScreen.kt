@@ -1,17 +1,29 @@
 package io.github.ksvxydv.attendx.ui.subjects
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,174 +31,290 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
+import io.github.ksvxydv.attendx.ui.components.AttendXFloatingActionButton
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.StandingBadge
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.BlurCrossfadeIcon
+import io.github.ksvxydv.attendx.ui.components.motion.ExpandableSearchPill
+import io.github.ksvxydv.attendx.ui.components.motion.LiquidHeartButton
+import io.github.ksvxydv.attendx.ui.components.motion.MagneticContainer
+import io.github.ksvxydv.attendx.ui.components.motion.OriginAwareMenuAnchor
+import io.github.ksvxydv.attendx.ui.components.motion.OriginMenuAction
+import io.github.ksvxydv.attendx.ui.components.motion.SkeletonHandoff
+import io.github.ksvxydv.attendx.ui.components.motion.SubjectsSkeletonPlaceholder
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
+import io.github.ksvxydv.attendx.ui.components.motion.rubberBandOverscroll
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
+import io.github.ksvxydv.attendx.ui.theme.CosmosPureWhite
+import io.github.ksvxydv.attendx.ui.theme.LightCoolStone
+import io.github.ksvxydv.attendx.ui.theme.LightHeroBorder
+import io.github.ksvxydv.attendx.ui.theme.LightObsidianInk
 
-/** Subjects tab listing active and archived courses with live eligibility bars and standings. */
+/** Subjects tab listing active and archived courses with live eligibility bars, search, pinning, and standings. */
 @Composable
 fun SubjectsScreen(
     onAddSubject: () -> Unit,
     onEditSubject: (String) -> Unit,
     modifier: Modifier = Modifier,
+    favoriteSubjectIds: Set<String> = emptySet(),
+    onToggleFavorite: (String) -> Unit = {},
+    onJoinMeeting: ((String) -> Unit)? = null,
     viewModel: SubjectsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchExpanded by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.errorEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    val normalizedQuery = searchQuery.trim()
+    val filteredActive = remember(uiState.activeSubjects, normalizedQuery, favoriteSubjectIds) {
+        val matching = if (normalizedQuery.isEmpty()) {
+            uiState.activeSubjects
+        } else {
+            uiState.activeSubjects.filter { item ->
+                item.subject.name.contains(normalizedQuery, ignoreCase = true) ||
+                    (item.subject.code?.contains(normalizedQuery, ignoreCase = true) == true) ||
+                    (item.subject.instructorName?.contains(normalizedQuery, ignoreCase = true) == true)
+            }
+        }
+        matching.sortedByDescending { it.subject.id in favoriteSubjectIds }
+    }
+    val filteredArchived = remember(uiState.archivedSubjects, normalizedQuery) {
+        if (normalizedQuery.isEmpty()) {
+            uiState.archivedSubjects
+        } else {
+            uiState.archivedSubjects.filter { item ->
+                item.subject.name.contains(normalizedQuery, ignoreCase = true) ||
+                    (item.subject.code?.contains(normalizedQuery, ignoreCase = true) == true) ||
+                    (item.subject.instructorName?.contains(normalizedQuery, ignoreCase = true) == true)
+            }
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (uiState.activeSemester != null) {
-                FloatingActionButton(
-                    onClick = onAddSubject,
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = AttendXIcons.Plus,
-                        contentDescription = "Add Subject",
-                    )
+                MagneticContainer { innerModifier ->
+                    AttendXFloatingActionButton(onClick = onAddSubject) {
+                        Icon(
+                            imageVector = AttendXIcons.Plus,
+                            contentDescription = "Add Subject",
+                            modifier = innerModifier,
+                        )
+                    }
                 }
             }
         },
     ) { innerPadding ->
-        when {
-            uiState.isLoading -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
+        SkeletonHandoff(
+            isLoading = uiState.isLoading,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            skeleton = { SubjectsSkeletonPlaceholder() },
+        ) {
+            when {
+                uiState.activeSubjects.isEmpty() && uiState.archivedSubjects.isEmpty() -> {
+                    EmptySubjectsState(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                    )
                 }
-            }
 
-            uiState.activeSubjects.isEmpty() && uiState.archivedSubjects.isEmpty() -> {
-                EmptySubjectsState(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                )
-            }
-
-            else -> {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (uiState.archivedSubjects.isNotEmpty()) {
-                        item(key = "archive_toggle") {
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .rubberBandOverscroll(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        item(key = "subjects_controls") {
+                            val labelAlpha by animateFloatAsState(
+                                targetValue = if (searchExpanded) 0f else 1f,
+                                animationSpec = tween(durationMillis = 120),
+                                label = "subjects_count_alpha",
+                            )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(
-                                    text = "${uiState.activeSubjects.size} active subjects",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = AttendXThemeTokens.colors.muted,
-                                )
-                                FilterChip(
-                                    selected = uiState.showArchived,
-                                    onClick = { viewModel.setShowArchived(!uiState.showArchived) },
-                                    shape = CircleShape,
-                                    label = {
-                                        Text(
-                                            text = "Archived (${uiState.archivedSubjects.size})",
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
+                                BoxWithConstraints(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                ) {
+                                    Text(
+                                        text = "${uiState.activeSubjects.size} active ${if (uiState.activeSubjects.size == 1) "subject" else "subjects"}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = AttendXThemeTokens.colors.muted,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .align(Alignment.CenterStart)
+                                            .graphicsLayer { alpha = labelAlpha },
+                                    )
+
+                                    ExpandableSearchPill(
+                                        query = searchQuery,
+                                        onQueryChange = { searchQuery = it },
+                                        expanded = searchExpanded,
+                                        onExpandedChange = { searchExpanded = it },
+                                        expandedWidth = maxWidth,
+                                        modifier = Modifier.align(Alignment.CenterEnd),
+                                    )
+                                }
+
+                                if (uiState.archivedSubjects.isNotEmpty()) {
+                                    val extColors = AttendXThemeTokens.colors
+                                    FilterChip(
+                                        selected = uiState.showArchived,
+                                        onClick = { viewModel.setShowArchived(!uiState.showArchived) },
+                                        shape = CircleShape,
+                                        colors = if (extColors.isDark) {
+                                            FilterChipDefaults.filterChipColors()
+                                        } else {
+                                            FilterChipDefaults.filterChipColors(
+                                                containerColor = CosmosPureWhite,
+                                                labelColor = extColors.muted,
+                                                selectedContainerColor = LightCoolStone,
+                                                selectedLabelColor = LightObsidianInk,
+                                            )
+                                        },
+                                        border = if (extColors.isDark) {
+                                            FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = uiState.showArchived,
+                                            )
+                                        } else {
+                                            FilterChipDefaults.filterChipBorder(
+                                                enabled = true,
+                                                selected = uiState.showArchived,
+                                                borderColor = LightHeroBorder,
+                                                selectedBorderColor = LightObsidianInk.copy(alpha = 0.25f),
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = "Archived (${uiState.archivedSubjects.size})",
+                                                style = MaterialTheme.typography.labelSmall,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (filteredActive.isEmpty()) {
+                            item(key = "no_active_hint") {
+                                StripeCard {
+                                    Text(
+                                        text = if (normalizedQuery.isNotEmpty()) {
+                                            "No active subjects matching \"$normalizedQuery\"."
+                                        } else {
+                                            "All subjects are archived. Tap + to add a new subject or unarchive one below."
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = AttendXThemeTokens.colors.muted,
+                                    )
+                                }
+                            }
+                        } else {
+                            items(
+                                items = filteredActive,
+                                key = { it.subject.id },
+                            ) { item ->
+                                SubjectCard(
+                                    item = item,
+                                    isFavorite = item.subject.id in favoriteSubjectIds,
+                                    onToggleFavorite = { onToggleFavorite(item.subject.id) },
+                                    onClick = { onEditSubject(item.subject.id) },
+                                    onToggleArchive = {
+                                        viewModel.setSubjectArchived(item.subject.id, true)
+                                    },
+                                    onJoinMeeting = item.subject.meetingUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                                        onJoinMeeting?.let { handler -> { handler(url) } }
                                     },
                                 )
                             }
                         }
-                    }
 
-                    if (uiState.activeSubjects.isEmpty()) {
-                        item(key = "no_active_hint") {
-                            StripeCard {
+                        if (uiState.showArchived && filteredArchived.isNotEmpty()) {
+                            item(key = "archived_header") {
                                 Text(
-                                    text = "All subjects are archived. Tap + to add a new subject or unarchive one below.",
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    text = "Archived",
+                                    style = MaterialTheme.typography.titleMedium,
                                     color = AttendXThemeTokens.colors.muted,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                            items(
+                                items = filteredArchived,
+                                key = { "archived_${it.subject.id}" },
+                            ) { item ->
+                                SubjectCard(
+                                    item = item,
+                                    isFavorite = item.subject.id in favoriteSubjectIds,
+                                    onToggleFavorite = { onToggleFavorite(item.subject.id) },
+                                    onClick = { onEditSubject(item.subject.id) },
+                                    onToggleArchive = {
+                                        viewModel.setSubjectArchived(item.subject.id, false)
+                                    },
+                                    onJoinMeeting = item.subject.meetingUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                                        onJoinMeeting?.let { handler -> { handler(url) } }
+                                    },
                                 )
                             }
                         }
-                    } else {
-                        items(
-                            items = uiState.activeSubjects,
-                            key = { it.subject.id },
-                        ) { item ->
-                            SubjectCard(
-                                item = item,
-                                onClick = { onEditSubject(item.subject.id) },
-                                onToggleArchive = {
-                                    viewModel.setSubjectArchived(item.subject.id, true)
-                                },
-                            )
-                        }
-                    }
 
-                    if (uiState.showArchived && uiState.archivedSubjects.isNotEmpty()) {
-                        item(key = "archived_header") {
-                            Text(
-                                text = "Archived",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = AttendXThemeTokens.colors.muted,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
+                        item(key = "fab_spacer") {
+                            Spacer(modifier = Modifier.height(80.dp))
                         }
-                        items(
-                            items = uiState.archivedSubjects,
-                            key = { "archived_${it.subject.id}" },
-                        ) { item ->
-                            SubjectCard(
-                                item = item,
-                                onClick = { onEditSubject(item.subject.id) },
-                                onToggleArchive = {
-                                    viewModel.setSubjectArchived(item.subject.id, false)
-                                },
-                            )
-                        }
-                    }
-
-                    item(key = "fab_spacer") {
-                        Spacer(modifier = Modifier.height(80.dp))
                     }
                 }
             }
@@ -194,21 +322,65 @@ fun SubjectsScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SubjectCard(
     item: SubjectListItemUiState,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
     onClick: () -> Unit,
     onToggleArchive: () -> Unit,
+    onJoinMeeting: (() -> Unit)?,
 ) {
     val subject = item.subject
     val summary = item.summary
     val baselineUnits = item.baselines.sumOf { it.totalUnits }
     val extColors = AttendXThemeTokens.colors
     val statusColors = AttendXThemeTokens.statusColors
+    val reducedMotion = rememberReducedMotion()
     val progressFraction = (summary.percentageHundredths ?: 0) / 10_000f
+    var menuExpanded by remember { mutableStateOf(false) }
+    var detailsExpanded by rememberSaveable(subject.id) { mutableStateOf(false) }
+
+    val menuActions = remember(subject.id, subject.isArchived, onJoinMeeting) {
+        buildList {
+            add(
+                OriginMenuAction(
+                    label = "Edit Subject",
+                    icon = AttendXIcons.Edit,
+                    onClick = onClick,
+                ),
+            )
+            if (onJoinMeeting != null) {
+                add(
+                    OriginMenuAction(
+                        label = "Join Meeting",
+                        icon = AttendXIcons.JoinMeeting,
+                        onClick = onJoinMeeting,
+                    ),
+                )
+            }
+            add(
+                OriginMenuAction(
+                    label = if (subject.isArchived) "Unarchive" else "Archive",
+                    icon = if (subject.isArchived) AttendXIcons.Unarchive else AttendXIcons.Archive,
+                    isDestructive = !subject.isArchived,
+                    onClick = onToggleArchive,
+                ),
+            )
+        }
+    }
 
     StripeCard(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .animateContentSize(
+                animationSpec = if (reducedMotion) {
+                    tween(durationMillis = 120)
+                } else {
+                    spring(dampingRatio = 0.8f, stiffness = 380f)
+                },
+            )
+            .clickable(onClick = onClick),
         containerColor = if (subject.isArchived) extColors.subtleSurface else extColors.cardBackground,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -229,33 +401,13 @@ private fun SubjectCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = subject.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        subject.code?.let { code ->
-                            Surface(
-                                shape = CircleShape,
-                                color = extColors.subtleSurface,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                                border = BorderStroke(1.dp, extColors.border),
-                            ) {
-                                Text(
-                                    text = code,
-                                    style = AttendXMetricText.Code,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        text = subject.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
 
                     val subtitleParts = buildList {
                         subject.instructorName?.let { add(it) }
@@ -270,13 +422,32 @@ private fun SubjectCard(
                             add("Baseline $baselineUnits")
                         }
                     }
-                    Text(
-                        text = subtitleParts.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = extColors.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        subject.code?.let { code ->
+                            Surface(
+                                shape = CircleShape,
+                                color = extColors.subtleSurface,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(1.dp, extColors.border),
+                            ) {
+                                Text(
+                                    text = code,
+                                    style = AttendXMetricText.Code,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = subtitleParts.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = extColors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 Column(
@@ -314,6 +485,7 @@ private fun SubjectCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
+                    modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -323,6 +495,8 @@ private fun SubjectCard(
                             text = "${summary.presentUnits} att · ${summary.absentUnits} miss",
                             style = AttendXMetricText.Code,
                             color = extColors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!subject.meetingUrl.isNullOrBlank()) {
@@ -334,20 +508,130 @@ private fun SubjectCard(
                         )
                     }
                 }
-                IconButton(
-                    onClick = onToggleArchive,
-                    modifier = Modifier.size(28.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    Icon(
-                        imageVector = if (subject.isArchived) {
-                            AttendXIcons.Unarchive
-                        } else {
-                            AttendXIcons.Archive
-                        },
-                        contentDescription = if (subject.isArchived) "Unarchive" else "Archive",
-                        tint = extColors.muted,
-                        modifier = Modifier.size(18.dp),
+                    IconButton(onClick = { detailsExpanded = !detailsExpanded }) {
+                        BlurCrossfadeIcon(
+                            targetState = detailsExpanded,
+                            contentDescription = if (detailsExpanded) "Collapse subject details" else "Expand subject details",
+                            iconSize = 18.dp,
+                            tint = extColors.muted,
+                            iconProvider = { expanded ->
+                                if (expanded) AttendXIcons.ChevronUp else AttendXIcons.ChevronDown
+                            },
+                        )
+                    }
+                    LiquidHeartButton(
+                        liked = isFavorite,
+                        onToggle = { onToggleFavorite() },
+                        iconSize = 19.dp,
                     )
+                    OriginAwareMenuAnchor(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        actions = menuActions,
+                    ) {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                imageVector = AttendXIcons.MoreHoriz,
+                                contentDescription = "Subject options",
+                                tint = extColors.muted,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = detailsExpanded,
+                enter = if (reducedMotion) {
+                    fadeIn(tween(120))
+                } else {
+                    fadeIn(tween(durationMillis = 180, delayMillis = 60)) +
+                        slideInVertically(tween(durationMillis = 180, delayMillis = 60)) { 12 }
+                },
+                exit = fadeOut(tween(durationMillis = 100)),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    HorizontalDivider(color = extColors.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Breakdown · Target ${item.effectiveTargetPercent}%",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = extColors.muted,
+                        )
+                        if (summary.excusedUnits > 0L || summary.cancelledUnits > 0L) {
+                            Text(
+                                text = buildList {
+                                    if (summary.excusedUnits > 0L) add("${summary.excusedUnits} excused")
+                                    if (summary.cancelledUnits > 0L) add("${summary.cancelledUnits} cancelled")
+                                }.joinToString(" · "),
+                                style = AttendXMetricText.Code,
+                                color = extColors.muted,
+                            )
+                        }
+                    }
+                    if (item.baselines.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            item.baselines.forEach { baseline ->
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ComponentShortBadge(componentType = baseline.componentType)
+                                    Text(
+                                        text = "${baseline.attendedUnits}/${baseline.totalUnits} base",
+                                        style = AttendXMetricText.Code,
+                                        color = extColors.muted,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedButton(
+                            onClick = onClick,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, extColors.border),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Icon(AttendXIcons.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (onJoinMeeting != null) {
+                            OutlinedButton(
+                                onClick = onJoinMeeting,
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, extColors.border),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Icon(AttendXIcons.JoinMeeting, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Join", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                 }
             }
         }

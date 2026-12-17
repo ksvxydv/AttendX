@@ -46,6 +46,11 @@ import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import io.github.ksvxydv.attendx.ui.theme.CosmicCyan
 import io.github.ksvxydv.attendx.ui.theme.CosmosSignalRed
+import io.github.ksvxydv.attendx.ui.theme.LightHeroBorder
+import io.github.ksvxydv.attendx.ui.theme.LightHeroInk
+import io.github.ksvxydv.attendx.ui.theme.LightHeroSurfaceBottom
+import io.github.ksvxydv.attendx.ui.theme.LightHeroSurfaceTop
+import io.github.ksvxydv.attendx.ui.theme.LightTrackNeutral
 import io.github.ksvxydv.attendx.ui.theme.ObsidianBlack
 import io.github.ksvxydv.attendx.ui.theme.ObsidianDepth
 import kotlin.math.PI
@@ -165,46 +170,61 @@ fun CosmicHeroPanel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val extColors = AttendXThemeTokens.colors
-    val borderBrush = if (extColors.isDark) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.16f),
-                Color.White.copy(alpha = 0.09f),
+    val shape = RoundedCornerShape(20.dp)
+    val borderStroke = if (extColors.isDark) {
+        BorderStroke(
+            width = 1.dp,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.16f),
+                    Color.White.copy(alpha = 0.09f),
+                ),
             ),
         )
     } else {
-        Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.16f),
-                Color.White.copy(alpha = 0.06f),
-            ),
-        )
+        BorderStroke(1.dp, LightHeroBorder)
     }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = shape,
         color = extColors.heroBackground,
         contentColor = extColors.heroContent,
-        border = BorderStroke(1.dp, borderBrush),
-        shadowElevation = 0.dp,
+        border = borderStroke,
+        shadowElevation = if (extColors.isDark) 0.dp else 2.dp,
         tonalElevation = 0.dp,
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            // Subtle neutral sheen inside obsidian hero panel
-            Canvas(modifier = Modifier.matchParentSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (extColors.isDark) 0.032f else 0.06f),
-                            Color.Transparent,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (!extColors.isDark) {
+                        Modifier.background(
+                            Brush.verticalGradient(
+                                colors = listOf(LightHeroSurfaceTop, LightHeroSurfaceBottom),
+                            ),
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
+        ) {
+            // Subtle neutral sheen inside obsidian hero panel (Dark Mode)
+            if (extColors.isDark) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.032f),
+                                Color.Transparent,
+                            ),
+                            center = Offset(size.width * 0.18f, size.height * 0.22f),
+                            radius = size.maxDimension * 0.65f,
                         ),
-                        center = Offset(size.width * 0.18f, size.height * 0.22f),
                         radius = size.maxDimension * 0.65f,
-                    ),
-                    radius = size.maxDimension * 0.65f,
-                    center = Offset(size.width * 0.18f, size.height * 0.22f),
-                )
+                        center = Offset(size.width * 0.18f, size.height * 0.22f),
+                    )
+                }
             }
             Column(
                 modifier = Modifier
@@ -265,7 +285,7 @@ fun CosmicOrbitalRing(
 
             // Subtle outer orbital hair-ring
             drawCircle(
-                color = Color.White.copy(alpha = 0.08f),
+                color = if (extColors.isDark) Color.White.copy(alpha = 0.08f) else LightTrackNeutral,
                 radius = radius + 6.dp.toPx(),
                 center = center,
                 style = Stroke(width = 1.dp.toPx()),
@@ -273,7 +293,7 @@ fun CosmicOrbitalRing(
 
             // Base track
             drawArc(
-                color = Color.White.copy(alpha = 0.11f),
+                color = if (extColors.isDark) Color.White.copy(alpha = 0.11f) else LightTrackNeutral,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -285,7 +305,7 @@ fun CosmicOrbitalRing(
             // Soft outer glow under active sweep
             if (animatedProgress > 0.005f) {
                 drawArc(
-                    color = activeStart.copy(alpha = 0.22f * glowPulse),
+                    color = activeStart.copy(alpha = (if (extColors.isDark) 0.22f else 0.16f) * glowPulse),
                     startAngle = -90f,
                     sweepAngle = 360f * animatedProgress,
                     useCenter = false,
@@ -314,7 +334,11 @@ fun CosmicOrbitalRing(
             val innerTick = radius - strokeWidth * 0.65f
             val outerTick = radius + strokeWidth * 0.65f
             drawLine(
-                color = Color.White.copy(alpha = 0.65f),
+                color = if (extColors.isDark) {
+                    Color.White.copy(alpha = 0.65f)
+                } else {
+                    LightHeroInk.copy(alpha = 0.55f)
+                },
                 start = Offset(
                     center.x + (cos(targetAngleRad) * innerTick).toFloat(),
                     center.y + (sin(targetAngleRad) * innerTick).toFloat(),
@@ -358,7 +382,7 @@ fun AttendanceEligibilityBar(
     val trackColor = if (onDarkSurface || extColors.isDark) {
         Color.White.copy(alpha = 0.10f)
     } else {
-        Color(0xFFE5E7EB)
+        LightTrackNeutral
     }
     val fillBrush = if (isOnTrack) {
         Brush.horizontalGradient(listOf(statusColors.presentAccent, CosmicCyan))
@@ -368,7 +392,7 @@ fun AttendanceEligibilityBar(
     val tickColor = if (onDarkSurface || extColors.isDark) {
         Color.White.copy(alpha = 0.7f)
     } else {
-        Color(0xFF0F1011).copy(alpha = 0.65f)
+        LightHeroInk.copy(alpha = 0.55f)
     }
 
     Canvas(

@@ -16,14 +16,22 @@ import io.github.ksvxydv.attendx.domain.model.Holiday
 import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.domain.model.Subject
 import io.github.ksvxydv.attendx.domain.model.TimetableSlot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.UUID
 import javax.inject.Inject
 
 /** Scheduled slot occurrence for today paired with subject, existing record, and live subject standing. */
@@ -82,18 +90,51 @@ class TodayViewModel @Inject constructor(
 
     private val todayEpochDay: Long = dateProvider.todayEpochDay()
 
+    private sealed interface OptimisticRecordMutation {
+        val opId: String
+
+        data class Upsert(
+            override val opId: String,
+            val record: AttendanceRecord,
+        ) : OptimisticRecordMutation
+
+        data class RemoveSlot(
+            override val opId: String,
+            val slotId: String,
+            val epochDay: Long,
+        ) : OptimisticRecordMutation
+
+        data class RemoveById(
+            override val opId: String,
+            val recordId: String,
+        ) : OptimisticRecordMutation
+    }
+
+    private val optimisticMutations = MutableStateFlow<Map<String, OptimisticRecordMutation>>(emptyMap())
+    private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
+
     val uiState: StateFlow<TodayUiState> = repository.observeActiveSemester()
         .flatMapLatest { semester ->
             if (semester == null) {
                 flowOf(TodayUiState(isLoading = false, todayEpochDay = todayEpochDay))
             } else {
-                combine(
+                val baseFlow = combine(
                     repository.observeSubjects(semester.id),
                     repository.observeBaselines(semester.id),
                     repository.observeActiveSlots(semester.id),
                     repository.observeRecordsBySemester(semester.id),
                     repository.observeHolidays(semester.id),
                 ) { subjects, baselines, slots, records, holidays ->
+                    SemesterSnapshot(subjects, baselines, slots, records, holidays)
+                }
+
+                combine(baseFlow, optimisticMutations) { snapshot, pending ->
+                    val subjects = snapshot.subjects
+                    val baselines = snapshot.baselines
+                    val slots = snapshot.slots
+                    val holidays = snapshot.holidays
+                    val records = applyOptimisticMutations(snapshot.records, pending.values)
                     val activeSubjects = subjects.filter { !it.isArchived }
                     val allSubjectMap = subjects.associateBy { it.id }
 
@@ -201,42 +242,107 @@ class TodayViewModel @Inject constructor(
         )
 
     fun markSlot(slot: TimetableSlot, epochDay: Long, status: AttendanceStatus) {
+        val targetKey = "slot:${slot.id}:$epochDay"
+        val opId = UUID.randomUUID().toString()
+        val optimisticRecord = AttendanceRecord(
+            id = "optimistic_${slot.id}_$epochDay",
+            subjectId = slot.subjectId,
+            componentType = slot.componentType,
+            slotId = slot.id,
+            dateEpochDay = epochDay,
+            status = status,
+            unitsSnapshot = slot.units,
+        )
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticRecordMutation.Upsert(opId, optimisticRecord))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = slot.subjectId,
-                componentType = slot.componentType,
-                slotId = slot.id,
-                dateEpochDay = epochDay,
-                status = status,
-                unitsSnapshot = slot.units,
-            )
+            try {
+                repository.mark(
+                    subjectId = slot.subjectId,
+                    componentType = slot.componentType,
+                    slotId = slot.id,
+                    dateEpochDay = epochDay,
+                    status = status,
+                    unitsSnapshot = slot.units,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't save attendance. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun unmarkSlot(slotId: String, epochDay: Long) {
+        val targetKey = "slot:$slotId:$epochDay"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticRecordMutation.RemoveSlot(opId, slotId, epochDay))
+        }
         viewModelScope.launch {
-            repository.unmark(slotId = slotId, dateEpochDay = epochDay)
+            try {
+                repository.unmark(slotId = slotId, dateEpochDay = epochDay)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't clear attendance. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun updateExtraClassStatus(record: AttendanceRecord, status: AttendanceStatus) {
+        val targetKey = "extra:${record.id}"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticRecordMutation.Upsert(opId, record.copy(status = status)))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = record.subjectId,
-                componentType = record.componentType,
-                slotId = null,
-                dateEpochDay = record.dateEpochDay,
-                status = status,
-                unitsSnapshot = record.unitsSnapshot,
-                note = record.note,
-                recordId = record.id,
-            )
+            try {
+                repository.mark(
+                    subjectId = record.subjectId,
+                    componentType = record.componentType,
+                    slotId = null,
+                    dateEpochDay = record.dateEpochDay,
+                    status = status,
+                    unitsSnapshot = record.unitsSnapshot,
+                    note = record.note,
+                    recordId = record.id,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't update extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun deleteExtraClass(recordId: String) {
+        val targetKey = "extra:$recordId"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticRecordMutation.RemoveById(opId, recordId))
+        }
         viewModelScope.launch {
-            repository.unmarkById(recordId)
+            try {
+                repository.unmarkById(recordId)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't delete extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
@@ -247,16 +353,84 @@ class TodayViewModel @Inject constructor(
         status: AttendanceStatus,
         note: String?,
     ) {
+        val recordId = UUID.randomUUID().toString()
+        val targetKey = "extra:$recordId"
+        val opId = UUID.randomUUID().toString()
+        val optimisticRecord = AttendanceRecord(
+            id = recordId,
+            subjectId = subjectId,
+            componentType = componentType,
+            slotId = null,
+            dateEpochDay = todayEpochDay,
+            status = status,
+            unitsSnapshot = units,
+            note = note,
+        )
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticRecordMutation.Upsert(opId, optimisticRecord))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = subjectId,
-                componentType = componentType,
-                slotId = null,
-                dateEpochDay = todayEpochDay,
-                status = status,
-                unitsSnapshot = units,
-                note = note,
-            )
+            try {
+                repository.mark(
+                    subjectId = subjectId,
+                    componentType = componentType,
+                    slotId = null,
+                    dateEpochDay = todayEpochDay,
+                    status = status,
+                    unitsSnapshot = units,
+                    note = note,
+                    recordId = recordId,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't save extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
+
+    private fun clearOptimisticIfMatching(targetKey: String, opId: String) {
+        optimisticMutations.update { current ->
+            if (current[targetKey]?.opId == opId) current - targetKey else current
+        }
+    }
+
+    private fun applyOptimisticMutations(
+        records: List<AttendanceRecord>,
+        mutations: Collection<OptimisticRecordMutation>,
+    ): List<AttendanceRecord> {
+        if (mutations.isEmpty()) return records
+        val mutable = records.toMutableList()
+        mutations.forEach { mutation ->
+            when (mutation) {
+                is OptimisticRecordMutation.RemoveSlot -> {
+                    mutable.removeAll { it.slotId == mutation.slotId && it.dateEpochDay == mutation.epochDay }
+                }
+                is OptimisticRecordMutation.RemoveById -> {
+                    mutable.removeAll { it.id == mutation.recordId }
+                }
+                is OptimisticRecordMutation.Upsert -> {
+                    val rec = mutation.record
+                    if (rec.slotId != null) {
+                        mutable.removeAll { it.slotId == rec.slotId && it.dateEpochDay == rec.dateEpochDay }
+                    } else {
+                        mutable.removeAll { it.id == rec.id }
+                    }
+                    mutable.add(rec)
+                }
+            }
+        }
+        return mutable
+    }
+
+    private data class SemesterSnapshot(
+        val subjects: List<Subject>,
+        val baselines: List<io.github.ksvxydv.attendx.domain.model.SubjectBaseline>,
+        val slots: List<TimetableSlot>,
+        val records: List<AttendanceRecord>,
+        val holidays: List<Holiday>,
+    )
 }

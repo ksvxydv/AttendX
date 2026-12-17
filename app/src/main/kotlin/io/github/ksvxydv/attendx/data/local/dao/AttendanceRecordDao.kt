@@ -58,6 +58,9 @@ interface AttendanceRecordDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertStrict(record: AttendanceRecordEntity)
 
+    @Query("SELECT COUNT(*) FROM attendance_records WHERE slotId = :slotId")
+    suspend fun countBySlotId(slotId: String): Int
+
     @Query("DELETE FROM attendance_records WHERE slotId = :slotId AND dateEpochDay = :dateEpochDay")
     suspend fun deleteBySlotAndDate(slotId: String, dateEpochDay: Long): Int
 

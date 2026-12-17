@@ -18,9 +18,13 @@ import io.github.ksvxydv.attendx.platform.alarm.AlarmScheduler
 import io.github.ksvxydv.attendx.platform.alarm.ScheduledAlarmInfo
 import io.github.ksvxydv.attendx.platform.notification.NotificationHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -30,6 +34,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import javax.inject.Inject
 
 /** Status message displayed after exporting or importing a JSON backup. */
@@ -51,6 +56,7 @@ data class SettingsUiState(
     val exactAlarmEnabled: Boolean = true,
     val notificationPromptShown: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val favoriteSubjectIds: Set<String> = emptySet(),
     val requiresNotificationRuntimePermission: Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
     val hasNotificationPermission: Boolean = true,
@@ -60,8 +66,11 @@ data class SettingsUiState(
     val canScheduleExactAlarms: Boolean = true,
     val nextAlarmText: String = "No upcoming class alarm",
     val isBackupBusy: Boolean = false,
+    val isExportBusy: Boolean = false,
+    val isImportBusy: Boolean = false,
     val backupStatus: BackupStatusMessage? = null,
     val pendingImport: PendingImportPreview? = null,
+    val isSeeding: Boolean = false,
     val debugSeedStatus: String? = null,
 )
 
@@ -85,35 +94,68 @@ class SettingsViewModel @Inject constructor(
     )
 
     private data class BackupUiState(
-        val isBusy: Boolean = false,
+        val isExportBusy: Boolean = false,
+        val isImportBusy: Boolean = false,
         val status: BackupStatusMessage? = null,
         val pendingImport: PendingImportPreview? = null,
+    ) {
+        val isBusy: Boolean get() = isExportBusy || isImportBusy
+    }
+
+    private data class DebugSeedUiState(
+        val isSeeding: Boolean = false,
+        val status: String? = null,
+    )
+
+    private data class OptimisticPrefsOverlay(
+        val remindersEnabled: Pair<String, Boolean>? = null,
+        val exactAlarmEnabled: Pair<String, Boolean>? = null,
+        val themeMode: Pair<String, ThemeMode>? = null,
+        val favoriteToggles: Map<String, String> = emptyMap(),
     )
 
     private val systemStatus = MutableStateFlow(SystemStatus())
     private val backupUiState = MutableStateFlow(BackupUiState())
-    private val debugSeedStatusFlow = MutableStateFlow<String?>(null)
+    private val debugSeedState = MutableStateFlow(DebugSeedUiState())
+    private val optimisticPrefs = MutableStateFlow(OptimisticPrefsOverlay())
+    private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsPreferences.reminderPreferences,
         systemStatus,
         backupUiState,
-        debugSeedStatusFlow,
-    ) { prefs: ReminderPreferences, system: SystemStatus, backup: BackupUiState, seedStatus: String? ->
+        debugSeedState,
+        optimisticPrefs,
+    ) { prefs: ReminderPreferences, system: SystemStatus, backup: BackupUiState, seed: DebugSeedUiState, overlay: OptimisticPrefsOverlay ->
+        val effectiveReminders = overlay.remindersEnabled?.second ?: prefs.remindersEnabled
+        val effectiveExact = overlay.exactAlarmEnabled?.second ?: prefs.exactAlarmEnabled
+        val effectiveTheme = overlay.themeMode?.second ?: prefs.themeMode
+        val effectiveFavorites = if (overlay.favoriteToggles.isEmpty()) {
+            prefs.favoriteSubjectIds
+        } else {
+            overlay.favoriteToggles.keys.fold(prefs.favoriteSubjectIds) { acc, id ->
+                if (id in acc) acc - id else acc + id
+            }
+        }
         SettingsUiState(
             isLoaded = true,
-            remindersEnabled = prefs.remindersEnabled,
-            exactAlarmEnabled = prefs.exactAlarmEnabled,
+            remindersEnabled = effectiveReminders,
+            exactAlarmEnabled = effectiveExact,
             notificationPromptShown = prefs.notificationPromptShown,
-            themeMode = prefs.themeMode,
+            themeMode = effectiveTheme,
+            favoriteSubjectIds = effectiveFavorites,
             hasNotificationPermission = system.hasNotificationPermission,
             areNotificationsAllowed = system.areNotificationsAllowed,
             canScheduleExactAlarms = system.canScheduleExactAlarms,
-            nextAlarmText = formatNextAlarm(prefs.remindersEnabled, system.nextAlarm),
+            nextAlarmText = formatNextAlarm(effectiveReminders, system.nextAlarm),
             isBackupBusy = backup.isBusy,
+            isExportBusy = backup.isExportBusy,
+            isImportBusy = backup.isImportBusy,
             backupStatus = backup.status,
             pendingImport = backup.pendingImport,
-            debugSeedStatus = seedStatus,
+            isSeeding = seed.isSeeding,
+            debugSeedStatus = seed.status,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -142,25 +184,51 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setRemindersEnabled(enabled: Boolean) {
+        val opId = UUID.randomUUID().toString()
+        optimisticPrefs.update { it.copy(remindersEnabled = opId to enabled) }
         viewModelScope.launch {
-            settingsPreferences.setRemindersEnabled(enabled)
-            val next = alarmScheduler.scheduleNextAlarm()
-            systemStatus.value = systemStatus.value.copy(
-                hasNotificationPermission = notificationHelper.hasNotificationPermission(),
-                areNotificationsAllowed = notificationHelper.areNotificationsAllowed(),
-                nextAlarm = next,
-            )
+            try {
+                settingsPreferences.setRemindersEnabled(enabled)
+                val next = alarmScheduler.scheduleNextAlarm()
+                systemStatus.value = systemStatus.value.copy(
+                    hasNotificationPermission = notificationHelper.hasNotificationPermission(),
+                    areNotificationsAllowed = notificationHelper.areNotificationsAllowed(),
+                    nextAlarm = next,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't update reminder preference. Reverted.")
+            } finally {
+                optimisticPrefs.update {
+                    if (it.remindersEnabled?.first == opId) it.copy(remindersEnabled = null) else it
+                }
+            }
         }
     }
 
     fun setExactAlarmEnabled(enabled: Boolean) {
+        val opId = UUID.randomUUID().toString()
+        optimisticPrefs.update { it.copy(exactAlarmEnabled = opId to enabled) }
         viewModelScope.launch {
-            settingsPreferences.setExactAlarmEnabled(enabled)
-            val next = alarmScheduler.scheduleNextAlarm()
-            systemStatus.value = systemStatus.value.copy(
-                canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
-                nextAlarm = next,
-            )
+            try {
+                settingsPreferences.setExactAlarmEnabled(enabled)
+                val next = alarmScheduler.scheduleNextAlarm()
+                systemStatus.value = systemStatus.value.copy(
+                    canScheduleExactAlarms = alarmScheduler.canScheduleExactAlarms(),
+                    nextAlarm = next,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't update exact alarm setting. Reverted.")
+            } finally {
+                optimisticPrefs.update {
+                    if (it.exactAlarmEnabled?.first == opId) it.copy(exactAlarmEnabled = null) else it
+                }
+            }
         }
     }
 
@@ -171,8 +239,46 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) {
+        val opId = UUID.randomUUID().toString()
+        optimisticPrefs.update { it.copy(themeMode = opId to mode) }
         viewModelScope.launch {
-            settingsPreferences.setThemeMode(mode)
+            try {
+                settingsPreferences.setThemeMode(mode)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't change theme mode. Reverted.")
+            } finally {
+                optimisticPrefs.update {
+                    if (it.themeMode?.first == opId) it.copy(themeMode = null) else it
+                }
+            }
+        }
+    }
+
+    fun toggleFavoriteSubject(subjectId: String) {
+        val opId = UUID.randomUUID().toString()
+        optimisticPrefs.update { current ->
+            current.copy(favoriteToggles = current.favoriteToggles + (subjectId to opId))
+        }
+        viewModelScope.launch {
+            try {
+                settingsPreferences.toggleFavoriteSubject(subjectId)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't update pinned subject. Reverted.")
+            } finally {
+                optimisticPrefs.update { current ->
+                    if (current.favoriteToggles[subjectId] == opId) {
+                        current.copy(favoriteToggles = current.favoriteToggles - subjectId)
+                    } else {
+                        current
+                    }
+                }
+            }
         }
     }
 
@@ -186,14 +292,14 @@ class SettingsViewModel @Inject constructor(
         "attendx-backup-${LocalDate.now()}.json"
 
     fun exportBackupToUri(uri: Uri) {
+        backupUiState.update { it.copy(isExportBusy = true, status = null) }
         viewModelScope.launch {
-            backupUiState.update { it.copy(isBusy = true, status = null) }
             try {
                 val export = backupManager.exportJson()
                 backupDocumentIO.writeText(uri, export.json)
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isExportBusy = false,
                         status = BackupStatusMessage(
                             text = "Exported ${export.summary.semesterCount} semesters, ${export.summary.subjectCount} subjects, and ${export.summary.attendanceRecordCount} records.",
                         ),
@@ -204,7 +310,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isExportBusy = false,
                         status = BackupStatusMessage(
                             text = e.message ?: "Failed to export backup.",
                             isError = true,
@@ -216,14 +322,14 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun prepareImportFromUri(uri: Uri) {
+        backupUiState.update { it.copy(isImportBusy = true, status = null, pendingImport = null) }
         viewModelScope.launch {
-            backupUiState.update { it.copy(isBusy = true, status = null, pendingImport = null) }
             try {
                 val rawJson = backupDocumentIO.readText(uri)
                 val summary = backupManager.inspectJson(rawJson)
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isImportBusy = false,
                         pendingImport = PendingImportPreview(
                             rawJson = rawJson,
                             summary = summary,
@@ -235,7 +341,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isImportBusy = false,
                         status = BackupStatusMessage(
                             text = e.message ?: "Unable to read or validate backup file.",
                             isError = true,
@@ -248,14 +354,14 @@ class SettingsViewModel @Inject constructor(
 
     fun confirmPendingImport() {
         val pending = backupUiState.value.pendingImport ?: return
+        backupUiState.update { it.copy(isImportBusy = true, pendingImport = null, status = null) }
         viewModelScope.launch {
-            backupUiState.update { it.copy(isBusy = true, pendingImport = null, status = null) }
             try {
                 val summary = backupManager.importJson(pending.rawJson)
                 refreshSystemStatus(reschedule = false)
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isImportBusy = false,
                         status = BackupStatusMessage(
                             text = "Restored ${summary.semesterCount} semesters, ${summary.subjectCount} subjects, and ${summary.attendanceRecordCount} records.",
                         ),
@@ -266,7 +372,7 @@ class SettingsViewModel @Inject constructor(
             } catch (e: Exception) {
                 backupUiState.update {
                     it.copy(
-                        isBusy = false,
+                        isImportBusy = false,
                         status = BackupStatusMessage(
                             text = e.message ?: "Failed to restore backup.",
                             isError = true,
@@ -283,14 +389,24 @@ class SettingsViewModel @Inject constructor(
 
     fun seed30DaysSampleData() {
         if (!BuildConfig.DEBUG) return
+        debugSeedState.update { it.copy(isSeeding = true) }
         viewModelScope.launch {
-            val result = debugSampleDataSeeder.seed30DaysSampleData()
-            debugSeedStatusFlow.value = if (result != null) {
-                "Seeded \"${result.semesterName}\" (${result.subjectCount} subjects, ${result.recordCount} records, ${result.holidayCount} holidays)."
-            } else {
-                null
+            try {
+                val result = debugSampleDataSeeder.seed30DaysSampleData()
+                debugSeedState.value = DebugSeedUiState(
+                    isSeeding = false,
+                    status = if (result != null) {
+                        "Seeded \"${result.semesterName}\" (${result.subjectCount} subjects, ${result.recordCount} records, ${result.holidayCount} holidays)."
+                    } else {
+                        null
+                    },
+                )
+                refreshSystemStatus(reschedule = false)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                debugSeedState.update { it.copy(isSeeding = false) }
             }
-            refreshSystemStatus(reschedule = false)
         }
     }
 

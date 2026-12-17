@@ -287,6 +287,29 @@ class AttendanceRepository @Inject constructor(
     }
 
     /**
+     * Removes a newly created slot (`effectiveFromEpochDay >= todayEpochDay` with no recorded
+     * attendance) directly, or closes an existing/recorded slot strictly before [todayEpochDay]
+     * (or before its `effectiveFromEpochDay` if future-dated) so past records stay intact.
+     */
+    suspend fun removeOrCloseSlot(slot: TimetableSlot, todayEpochDay: Long) {
+        val now = clock.nowMillis()
+        database.withTransaction {
+            val recordCount = attendanceRecordDao.countBySlotId(slot.id)
+            if (slot.effectiveFromEpochDay >= todayEpochDay && recordCount == 0) {
+                timetableSlotDao.deleteById(slot.id)
+            } else {
+                val effectiveTo = if (slot.effectiveFromEpochDay <= todayEpochDay) {
+                    todayEpochDay - 1L
+                } else {
+                    slot.effectiveFromEpochDay - 1L
+                }
+                timetableSlotDao.closeSlot(slot.id, effectiveTo, now)
+            }
+        }
+        notifySideEffects()
+    }
+
+    /**
      * Replaces an existing slot by closing [oldSlotId] at `newSlot.effectiveFromEpochDay - 1` and
      * inserting [newSlot] in a single transaction, preserving historical records.
      */

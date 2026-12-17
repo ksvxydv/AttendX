@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,20 +34,17 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,13 +62,26 @@ import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.domain.model.Subject
 import io.github.ksvxydv.attendx.domain.model.TimetableSlot
+import io.github.ksvxydv.attendx.ui.components.AttendXAlertDialog
+import io.github.ksvxydv.attendx.ui.components.AttendXFloatingActionButton
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
 import io.github.ksvxydv.attendx.ui.components.AttendXIcons
+import io.github.ksvxydv.attendx.ui.components.AttendXModalBottomSheet
 import io.github.ksvxydv.attendx.ui.components.AttendXTimePickerDialog
 import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.GlidingSegmentedControl
+import io.github.ksvxydv.attendx.ui.components.motion.HoldToConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.MagneticContainer
+import io.github.ksvxydv.attendx.ui.components.motion.OriginAwareMenuAnchor
+import io.github.ksvxydv.attendx.ui.components.motion.OriginMenuAction
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmState
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
+import io.github.ksvxydv.attendx.ui.components.motion.rubberBandOverscroll
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
+import kotlinx.coroutines.delay
 
 /** Weekly Timetable editor tab supporting Lectures, Tutorials, Practicals, and history-safe edits. */
 @Composable
@@ -89,20 +100,14 @@ fun TimetableScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         floatingActionButton = {
             if (uiState.activeSemester != null && uiState.subjects.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { showAddSheet = true },
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                ) {
-                    Icon(
-                        imageVector = AttendXIcons.Plus,
-                        contentDescription = "Add Timetable Slot",
-                    )
+                MagneticContainer { innerModifier ->
+                    AttendXFloatingActionButton(onClick = { showAddSheet = true }) {
+                        Icon(
+                            imageVector = AttendXIcons.Plus,
+                            contentDescription = "Add Timetable Slot",
+                            modifier = innerModifier,
+                        )
+                    }
                 }
             }
         },
@@ -156,7 +161,9 @@ fun TimetableScreen(
 
                 else -> {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .rubberBandOverscroll(),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -197,7 +204,6 @@ fun TimetableScreen(
                         roomNumber = room,
                         effectiveFromEpochDay = effectiveFrom,
                     )
-                    showAddSheet = false
                 },
             )
         }
@@ -221,13 +227,12 @@ fun TimetableScreen(
                         endTimeMinutes = endMins,
                         roomNumber = room,
                     )
-                    editingSlotItem = null
                 },
             )
         }
 
         deletingSlotItem?.let { item ->
-            AlertDialog(
+            AttendXAlertDialog(
                 onDismissRequest = { deletingSlotItem = null },
                 title = { Text("Remove Scheduled Slot?") },
                 text = {
@@ -236,18 +241,21 @@ fun TimetableScreen(
                     )
                 },
                 confirmButton = {
-                    Button(
-                        onClick = {
+                    HoldToConfirmButton(
+                        text = "Hold to Remove",
+                        icon = AttendXIcons.Delete,
+                        onConfirm = {
                             viewModel.deleteSlot(item.slot)
                             deletingSlotItem = null
                         },
-                        shape = RoundedCornerShape(4.dp),
-                    ) {
-                        Text("Remove")
-                    }
+                        shape = RoundedCornerShape(8.dp),
+                    )
                 },
                 dismissButton = {
-                    TextButton(onClick = { deletingSlotItem = null }) {
+                    TextButton(
+                        onClick = { deletingSlotItem = null },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
                         Text("Cancel")
                     }
                 },
@@ -277,6 +285,7 @@ private fun DayOfWeekStrip(
             val count = slotCounts[day] ?: 0
             Surface(
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .clickable { onSelectDay(day) },
                 shape = RoundedCornerShape(8.dp),
@@ -383,18 +392,33 @@ private fun TimetableSlotCard(
                 }
             }
 
-            Row {
-                IconButton(onClick = onEdit) {
+            var menuExpanded by remember { mutableStateOf(false) }
+            val menuActions = remember(item.slot.id) {
+                listOf(
+                    OriginMenuAction(
+                        label = "Edit Slot",
+                        icon = AttendXIcons.Edit,
+                        onClick = onEdit,
+                    ),
+                    OriginMenuAction(
+                        label = "Remove Slot",
+                        icon = AttendXIcons.Delete,
+                        isDestructive = true,
+                        onClick = onDelete,
+                    ),
+                )
+            }
+
+            OriginAwareMenuAnchor(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                actions = menuActions,
+            ) {
+                IconButton(onClick = { menuExpanded = true }) {
                     Icon(
-                        imageVector = AttendXIcons.Edit,
-                        contentDescription = "Edit slot",
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = AttendXIcons.Delete,
-                        contentDescription = "Remove slot",
-                        tint = MaterialTheme.colorScheme.error,
+                        imageVector = AttendXIcons.MoreHoriz,
+                        contentDescription = "Slot options",
+                        tint = extColors.muted,
                     )
                 }
             }
@@ -422,7 +446,6 @@ private fun SlotEditorBottomSheet(
         effectiveFromEpochDay: Long,
     ) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extColors = AttendXThemeTokens.colors
     var selectedSubject by remember(existingSlot, subjects) {
         mutableStateOf(
@@ -455,18 +478,24 @@ private fun SlotEditorBottomSheet(
 
     var pickingStartTime by remember { mutableStateOf(false) }
     var pickingEndTime by remember { mutableStateOf(false) }
+    var saveState by remember { mutableStateOf(PulseConfirmState.IDLE) }
+    val reducedMotion = rememberReducedMotion()
+
+    LaunchedEffect(saveState) {
+        if (saveState == PulseConfirmState.CONFIRMED) {
+            delay(if (reducedMotion) 140L else 420L)
+            onDismiss()
+        }
+    }
 
     val timeOrderInvalid = endTimeMinutes <= startTimeMinutes
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
-    ) {
+    AttendXModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -534,21 +563,17 @@ private fun SlotEditorBottomSheet(
                 text = "Component & Count",
                 style = MaterialTheme.typography.labelMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ComponentType.entries.forEach { type ->
-                    FilterChip(
-                        selected = componentType == type,
-                        onClick = {
-                            componentType = type
-                            if (existingSlot == null) {
-                                units = type.defaultUnits
-                            }
-                        },
-                        shape = CircleShape,
-                        label = { Text(AttendXFormatters.componentLabel(type)) },
-                    )
-                }
-            }
+            GlidingSegmentedControl(
+                options = ComponentType.entries,
+                selectedIndex = ComponentType.entries.indexOf(componentType),
+                onSelect = { _, type ->
+                    componentType = type
+                    if (existingSlot == null) {
+                        units = type.defaultUnits
+                    }
+                },
+                labelProvider = { AttendXFormatters.componentLabel(it) },
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -634,20 +659,15 @@ private fun SlotEditorBottomSheet(
             )
 
             if (existingSlot == null && todayEpochDay > semester.startDateEpochDay) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !effectiveFromStart,
-                        onClick = { effectiveFromStart = false },
-                        shape = CircleShape,
-                        label = { Text("Active from Today") },
-                    )
-                    FilterChip(
-                        selected = effectiveFromStart,
-                        onClick = { effectiveFromStart = true },
-                        shape = CircleShape,
-                        label = { Text("From Semester Start") },
-                    )
-                }
+                val effectiveOptions = listOf(false, true)
+                GlidingSegmentedControl(
+                    options = effectiveOptions,
+                    selectedIndex = if (effectiveFromStart) 1 else 0,
+                    onSelect = { _, fromStart -> effectiveFromStart = fromStart },
+                    labelProvider = { fromStart ->
+                        if (fromStart) "From Semester Start" else "Active from Today"
+                    },
+                )
             }
 
             Row(
@@ -667,9 +687,13 @@ private fun SlotEditorBottomSheet(
                 ) {
                     Text("Cancel", style = MaterialTheme.typography.labelLarge)
                 }
-                Button(
+                PulseConfirmButton(
+                    text = if (existingSlot == null) "Add Slot" else "Save Slot",
+                    confirmedText = "Saved",
+                    state = saveState,
+                    enabled = selectedSubject != null && !timeOrderInvalid,
                     onClick = {
-                        val subject = selectedSubject ?: return@Button
+                        val subject = selectedSubject ?: return@PulseConfirmButton
                         val effectiveFrom = if (effectiveFromStart) {
                             semester.startDateEpochDay
                         } else {
@@ -685,18 +709,12 @@ private fun SlotEditorBottomSheet(
                             roomNumber.trim().ifEmpty { null },
                             effectiveFrom,
                         )
+                        saveState = PulseConfirmState.CONFIRMED
                     },
-                    enabled = selectedSubject != null && !timeOrderInvalid,
-                    shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 50.dp),
-                ) {
-                    Text(
-                        text = if (existingSlot == null) "Add Slot" else "Save Slot",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
+                )
             }
         }
     }

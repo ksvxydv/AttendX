@@ -13,14 +13,20 @@ import io.github.ksvxydv.attendx.domain.model.Holiday
 import io.github.ksvxydv.attendx.domain.model.Semester
 import io.github.ksvxydv.attendx.domain.model.Subject
 import io.github.ksvxydv.attendx.domain.model.TimetableSlot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -81,6 +87,40 @@ class CalendarViewModel @Inject constructor(
     private val displayedMonthFlow = MutableStateFlow(YearMonth.of(initialDate.year, initialDate.month))
     private val selectedEpochDayFlow = MutableStateFlow(todayEpochDay)
 
+    private sealed interface OptimisticCalendarMutation {
+        val opId: String
+
+        data class UpsertRecord(
+            override val opId: String,
+            val record: AttendanceRecord,
+        ) : OptimisticCalendarMutation
+
+        data class RemoveSlot(
+            override val opId: String,
+            val slotId: String,
+            val epochDay: Long,
+        ) : OptimisticCalendarMutation
+
+        data class RemoveById(
+            override val opId: String,
+            val recordId: String,
+        ) : OptimisticCalendarMutation
+
+        data class CancelDay(
+            override val opId: String,
+            val epochDay: Long,
+        ) : OptimisticCalendarMutation
+
+        data class DeleteHoliday(
+            override val opId: String,
+            val holidayId: String,
+        ) : OptimisticCalendarMutation
+    }
+
+    private val optimisticMutations = MutableStateFlow<Map<String, OptimisticCalendarMutation>>(emptyMap())
+    private val _errorEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val errorEvents: SharedFlow<String> = _errorEvents.asSharedFlow()
+
     val uiState: StateFlow<CalendarUiState> = combine(
         repository.observeActiveSemester().flatMapLatest { semester ->
             if (semester == null) {
@@ -98,8 +138,9 @@ class CalendarViewModel @Inject constructor(
         },
         displayedMonthFlow,
         selectedEpochDayFlow,
-    ) { bundle, month, selectedDay ->
-        if (bundle == null) {
+        optimisticMutations,
+    ) { rawBundle, month, selectedDay, pending ->
+        if (rawBundle == null) {
             CalendarUiState(
                 isLoading = false,
                 todayEpochDay = todayEpochDay,
@@ -107,6 +148,7 @@ class CalendarViewModel @Inject constructor(
                 selectedEpochDay = selectedDay,
             )
         } else {
+            val bundle = applyOptimisticBundle(rawBundle, pending.values)
             val allSubjectMap = bundle.subjects.associateBy { it.id }
             val activeSubjects = bundle.subjects.filter { !it.isArchived }
 
@@ -221,43 +263,108 @@ class CalendarViewModel @Inject constructor(
 
     fun markSlot(slot: TimetableSlot, status: AttendanceStatus) {
         val day = selectedEpochDayFlow.value
+        val targetKey = "slot:${slot.id}:$day"
+        val opId = UUID.randomUUID().toString()
+        val optimisticRecord = AttendanceRecord(
+            id = "optimistic_${slot.id}_$day",
+            subjectId = slot.subjectId,
+            componentType = slot.componentType,
+            slotId = slot.id,
+            dateEpochDay = day,
+            status = status,
+            unitsSnapshot = slot.units,
+        )
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.UpsertRecord(opId, optimisticRecord))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = slot.subjectId,
-                componentType = slot.componentType,
-                slotId = slot.id,
-                dateEpochDay = day,
-                status = status,
-                unitsSnapshot = slot.units,
-            )
+            try {
+                repository.mark(
+                    subjectId = slot.subjectId,
+                    componentType = slot.componentType,
+                    slotId = slot.id,
+                    dateEpochDay = day,
+                    status = status,
+                    unitsSnapshot = slot.units,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't save attendance. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun unmarkSlot(slotId: String) {
         val day = selectedEpochDayFlow.value
+        val targetKey = "slot:$slotId:$day"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.RemoveSlot(opId, slotId, day))
+        }
         viewModelScope.launch {
-            repository.unmark(slotId = slotId, dateEpochDay = day)
+            try {
+                repository.unmark(slotId = slotId, dateEpochDay = day)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't clear attendance. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun updateExtraClassStatus(record: AttendanceRecord, status: AttendanceStatus) {
+        val targetKey = "extra:${record.id}"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.UpsertRecord(opId, record.copy(status = status)))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = record.subjectId,
-                componentType = record.componentType,
-                slotId = null,
-                dateEpochDay = record.dateEpochDay,
-                status = status,
-                unitsSnapshot = record.unitsSnapshot,
-                note = record.note,
-                recordId = record.id,
-            )
+            try {
+                repository.mark(
+                    subjectId = record.subjectId,
+                    componentType = record.componentType,
+                    slotId = null,
+                    dateEpochDay = record.dateEpochDay,
+                    status = status,
+                    unitsSnapshot = record.unitsSnapshot,
+                    note = record.note,
+                    recordId = record.id,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't update extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun deleteExtraClass(recordId: String) {
+        val targetKey = "extra:$recordId"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.RemoveById(opId, recordId))
+        }
         viewModelScope.launch {
-            repository.unmarkById(recordId)
+            try {
+                repository.unmarkById(recordId)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't delete extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
@@ -269,24 +376,64 @@ class CalendarViewModel @Inject constructor(
         note: String?,
     ) {
         val day = selectedEpochDayFlow.value
+        val recordId = UUID.randomUUID().toString()
+        val targetKey = "extra:$recordId"
+        val opId = UUID.randomUUID().toString()
+        val optimisticRecord = AttendanceRecord(
+            id = recordId,
+            subjectId = subjectId,
+            componentType = componentType,
+            slotId = null,
+            dateEpochDay = day,
+            status = status,
+            unitsSnapshot = units,
+            note = note,
+        )
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.UpsertRecord(opId, optimisticRecord))
+        }
         viewModelScope.launch {
-            repository.mark(
-                subjectId = subjectId,
-                componentType = componentType,
-                slotId = null,
-                dateEpochDay = day,
-                status = status,
-                unitsSnapshot = units,
-                note = note,
-            )
+            try {
+                repository.mark(
+                    subjectId = subjectId,
+                    componentType = componentType,
+                    slotId = null,
+                    dateEpochDay = day,
+                    status = status,
+                    unitsSnapshot = units,
+                    note = note,
+                    recordId = recordId,
+                )
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't save extra class. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
     fun markWholeDayCancelled() {
         val semesterId = uiState.value.activeSemester?.id ?: return
         val day = selectedEpochDayFlow.value
+        val targetKey = "cancel_day:$day"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.CancelDay(opId, day))
+        }
         viewModelScope.launch {
-            repository.markDayCancelled(semesterId = semesterId, dateEpochDay = day)
+            try {
+                repository.markDayCancelled(semesterId = semesterId, dateEpochDay = day)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't cancel day. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
         }
     }
 
@@ -296,22 +443,106 @@ class CalendarViewModel @Inject constructor(
         if (trimmed.isEmpty() || endDateEpochDay < startDateEpochDay) return
 
         viewModelScope.launch {
-            repository.upsertHoliday(
-                Holiday(
-                    id = UUID.randomUUID().toString(),
-                    semesterId = semesterId,
-                    startDateEpochDay = startDateEpochDay,
-                    endDateEpochDay = endDateEpochDay,
-                    label = trimmed,
-                ),
-            )
+            try {
+                repository.upsertHoliday(
+                    Holiday(
+                        id = UUID.randomUUID().toString(),
+                        semesterId = semesterId,
+                        startDateEpochDay = startDateEpochDay,
+                        endDateEpochDay = endDateEpochDay,
+                        label = trimmed,
+                    ),
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't save holiday.")
+            }
         }
     }
 
     fun deleteHoliday(holidayId: String) {
-        viewModelScope.launch {
-            repository.deleteHoliday(holidayId)
+        val targetKey = "holiday:$holidayId"
+        val opId = UUID.randomUUID().toString()
+        optimisticMutations.update { current ->
+            current + (targetKey to OptimisticCalendarMutation.DeleteHoliday(opId, holidayId))
         }
+        viewModelScope.launch {
+            try {
+                repository.deleteHoliday(holidayId)
+                delay(80L)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Exception) {
+                _errorEvents.tryEmit("Couldn't delete holiday. Reverted.")
+            } finally {
+                clearOptimisticIfMatching(targetKey, opId)
+            }
+        }
+    }
+
+    private fun clearOptimisticIfMatching(targetKey: String, opId: String) {
+        optimisticMutations.update { current ->
+            if (current[targetKey]?.opId == opId) current - targetKey else current
+        }
+    }
+
+    private fun applyOptimisticBundle(
+        bundle: SemesterBundle,
+        mutations: Collection<OptimisticCalendarMutation>,
+    ): SemesterBundle {
+        if (mutations.isEmpty()) return bundle
+        val mutableRecords = bundle.records.toMutableList()
+        val mutableHolidays = bundle.holidays.toMutableList()
+        mutations.forEach { mutation ->
+            when (mutation) {
+                is OptimisticCalendarMutation.UpsertRecord -> {
+                    val rec = mutation.record
+                    if (rec.slotId != null) {
+                        mutableRecords.removeAll { it.slotId == rec.slotId && it.dateEpochDay == rec.dateEpochDay }
+                    } else {
+                        mutableRecords.removeAll { it.id == rec.id }
+                    }
+                    mutableRecords.add(rec)
+                }
+                is OptimisticCalendarMutation.RemoveSlot -> {
+                    mutableRecords.removeAll {
+                        it.slotId == mutation.slotId && it.dateEpochDay == mutation.epochDay
+                    }
+                }
+                is OptimisticCalendarMutation.RemoveById -> {
+                    mutableRecords.removeAll { it.id == mutation.recordId }
+                }
+                is OptimisticCalendarMutation.CancelDay -> {
+                    val occurrences = TimetableExpander.expand(
+                        slots = bundle.slots,
+                        holidays = mutableHolidays,
+                        fromEpochDay = mutation.epochDay,
+                        toEpochDay = mutation.epochDay,
+                    )
+                    occurrences.forEach { occ ->
+                        mutableRecords.removeAll {
+                            it.slotId == occ.slot.id && it.dateEpochDay == mutation.epochDay
+                        }
+                        mutableRecords.add(
+                            AttendanceRecord(
+                                id = "optimistic_cancel_${occ.slot.id}_${mutation.epochDay}",
+                                subjectId = occ.slot.subjectId,
+                                componentType = occ.slot.componentType,
+                                slotId = occ.slot.id,
+                                dateEpochDay = mutation.epochDay,
+                                status = AttendanceStatus.CANCELLED,
+                                unitsSnapshot = occ.slot.units,
+                            ),
+                        )
+                    }
+                }
+                is OptimisticCalendarMutation.DeleteHoliday -> {
+                    mutableHolidays.removeAll { it.id == mutation.holidayId }
+                }
+            }
+        }
+        return bundle.copy(records = mutableRecords, holidays = mutableHolidays)
     }
 
     private data class SemesterBundle(

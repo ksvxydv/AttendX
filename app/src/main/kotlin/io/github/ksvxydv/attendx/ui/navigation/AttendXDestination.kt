@@ -13,6 +13,7 @@ object AttendXRoutes {
     const val CALENDAR = "calendar"
     const val ANALYTICS = "analytics"
     const val SETTINGS = "settings"
+    const val SHOWCASE = "motion_showcase"
     const val SUBJECT_EDITOR = "subject_editor?subjectId={subjectId}"
 
     fun subjectEditorRoute(subjectId: String? = null): String =
@@ -25,6 +26,7 @@ object AttendXRoutes {
         route == CALENDAR -> R.string.nav_calendar
         route == ANALYTICS -> R.string.nav_analytics
         route == SETTINGS -> R.string.nav_settings
+        route == SHOWCASE -> R.string.nav_showcase
         route?.startsWith("subject_editor") == true -> R.string.nav_add_subject
         else -> R.string.app_name
     }

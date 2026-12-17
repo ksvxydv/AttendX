@@ -20,24 +20,40 @@ val ObsidianBorder = Color(0x1FFFFFFF)
 val ObsidianBorderHighlight = Color(0x24FFFFFF)
 val ObsidianHeroBg = Color(0xE608090B)
 val ObsidianNavOverlay = Color(0xE6111215)
-val ObsidianNavPill = Color(0x14FFFFFF)
+val ObsidianNavPill = Color(0x1AFFFFFF)
 val ObsidianTextPrimary = Color(0xFFF5F5F7)
 val ObsidianTextMuted = Color(0xFF989CA6)
+
+// Light Mode Harmonized Monochrome Tokens (Cosmos Studio Editorial)
+val LightObsidianInk = Color(0xFF111215)
+val LightCharcoal = Color(0xFF3F4652)
+val LightSlateMuted = Color(0xFF64748B)
+val LightCoolStone = Color(0xFFEAECEF)
+val LightTrackSurface = Color(0xFFF1F3F6)
+val LightChipSurface = Color(0xFFF4F6F9)
+val LightHeroSurfaceTop = Color(0xFFFFFFFF)
+val LightHeroSurfaceBottom = Color(0xFFF3F6FB)
+val LightHeroBorder = Color(0xFFE2E8F0)
+val LightHeroInk = LightObsidianInk
+val LightHeroMuted = LightSlateMuted
+val LightTrackNeutral = Color(0xFFE6EAF2)
+val LightFabBorder = Color(0xFFD8E0EC)
+val LightNavPill = Color(0xFFEAEFF7)
 
 // Semantic & Accent Highlights
 val CosmicViolet = Color(0xFF8B7BFF)
 val CosmicIndigo = Color(0xFF6366F1)
 val CosmicCyan = Color(0xFF38BDF8)
 
-// Light Material 3 Palette (Cosmos Studio Editorial)
-val primaryLight = CosmosInk
-val onPrimaryLight = CosmosLightBg
-val primaryContainerLight = Color(0xFFEAECEF)
-val onPrimaryContainerLight = CosmosInk
-val secondaryLight = CosmicIndigo
+// Light Material 3 Palette (Cosmos Studio Monochrome)
+val primaryLight = LightObsidianInk
+val onPrimaryLight = CosmosPureWhite
+val primaryContainerLight = LightCoolStone
+val onPrimaryContainerLight = LightObsidianInk
+val secondaryLight = LightCharcoal
 val onSecondaryLight = CosmosPureWhite
-val secondaryContainerLight = Color(0xFFEEF2FF)
-val onSecondaryContainerLight = CosmosInk
+val secondaryContainerLight = LightCoolStone
+val onSecondaryContainerLight = LightObsidianInk
 val tertiaryLight = CosmosSignalRed
 val onTertiaryLight = CosmosPureWhite
 val tertiaryContainerLight = Color(0xFFFDECEC)
@@ -57,7 +73,7 @@ val outlineVariantLight = CosmosLightBorder
 val scrimLight = Color(0x990F1011)
 val inverseSurfaceLight = CosmosInk
 val inverseOnSurfaceLight = CosmosPureWhite
-val inversePrimaryLight = CosmicCyan
+val inversePrimaryLight = LightCoolStone
 val surfaceDimLight = Color(0xFFE8EAED)
 val surfaceBrightLight = CosmosPureWhite
 val surfaceContainerLowestLight = CosmosPureWhite

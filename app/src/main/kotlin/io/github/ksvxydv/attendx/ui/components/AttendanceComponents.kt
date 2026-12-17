@@ -1,5 +1,8 @@
 package io.github.ksvxydv.attendx.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,11 +15,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -34,8 +41,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +60,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,8 +69,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -67,8 +83,17 @@ import io.github.ksvxydv.attendx.domain.AttendanceStanding
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
 import io.github.ksvxydv.attendx.domain.model.ComponentType
 import io.github.ksvxydv.attendx.domain.model.Subject
+import io.github.ksvxydv.attendx.ui.components.motion.FocusStageObserver
+import io.github.ksvxydv.attendx.ui.components.motion.GlidingSegmentedControl
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmButton
+import io.github.ksvxydv.attendx.ui.components.motion.PulseConfirmState
+import io.github.ksvxydv.attendx.ui.components.motion.rememberReducedMotion
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
+import io.github.ksvxydv.attendx.ui.theme.CosmosPureWhite
+import io.github.ksvxydv.attendx.ui.theme.LightFabBorder
+import io.github.ksvxydv.attendx.ui.theme.LightHeroInk
+import kotlinx.coroutines.delay
 
 /** Curated high-contrast subject accent colors persisted as ARGB longs. */
 val SubjectColorPalette: List<Long> = listOf(
@@ -282,10 +307,18 @@ fun StandingBadge(
         AttendanceStanding.NoClasses -> {
             if (onDarkHero && !extColors.isDark) {
                 Triple("No classes", Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.72f))
+            } else if (!extColors.isDark) {
+                Triple("No classes", Color(0xFFF1F5F9), Color(0xFF475569))
             } else {
                 Triple("No classes", extColors.subtleSurface, extColors.muted)
             }
         }
+    }
+
+    val badgeBorderColor = if (!extColors.isDark && standing == AttendanceStanding.NoClasses) {
+        Color(0xFFCBD5E1)
+    } else {
+        contentColor.copy(alpha = 0.28f)
     }
 
     Surface(
@@ -293,12 +326,162 @@ fun StandingBadge(
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.28f)),
+        border = BorderStroke(1.dp, badgeBorderColor),
     ) {
         Text(
             text = label,
             style = AttendXMetricText.Code,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
+    }
+}
+
+/** Theme-harmonized compact FAB: tactile white surface in Light Mode, high-contrast in Obsidian Dark. */
+@Composable
+fun AttendXFloatingActionButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val isDark = AttendXThemeTokens.colors.isDark
+    if (isDark) {
+        FloatingActionButton(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+            ),
+            content = content,
+        )
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.size(56.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = CosmosPureWhite,
+            contentColor = LightHeroInk,
+            border = BorderStroke(1.dp, LightFabBorder),
+            shadowElevation = 4.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                content()
+            }
+        }
+    }
+}
+
+/** Theme-harmonized extended FAB: tactile white pill in Light Mode, high-contrast in Obsidian Dark. */
+@Composable
+fun AttendXExtendedFloatingActionButton(
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = AttendXThemeTokens.colors.isDark
+    if (isDark) {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            modifier = modifier,
+            shape = RoundedCornerShape(8.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = FloatingActionButtonDefaults.elevation(
+                defaultElevation = 0.dp,
+                pressedElevation = 0.dp,
+            ),
+            icon = icon,
+            text = text,
+        )
+    } else {
+        Surface(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = 56.dp),
+            shape = RoundedCornerShape(14.dp),
+            color = CosmosPureWhite,
+            contentColor = LightHeroInk,
+            border = BorderStroke(1.dp, LightFabBorder),
+            shadowElevation = 4.dp,
+            tonalElevation = 0.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                icon()
+                text()
+            }
+        }
+    }
+}
+
+/**
+ * Shared modal bottom sheet locked to a single expanded anchor, bounded below the status bar,
+ * shielded from upward overscroll deltas so pulling upward never oscillates, and staging focus
+ * via a smoothly animated scrim (`0 -> 0.45f` Light / `0 -> 0.65f` Dark) and backdrop step-back.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AttendXModalBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    FocusStageObserver(active = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val extColors = AttendXThemeTokens.colors
+    val reducedMotion = rememberReducedMotion()
+    val targetScrimAlpha = if (extColors.isDark) 0.65f else 0.45f
+    val scrimAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(targetScrimAlpha, reducedMotion) {
+        if (reducedMotion) {
+            scrimAlpha.animateTo(targetScrimAlpha, tween(durationMillis = 120))
+        } else {
+            scrimAlpha.animateTo(
+                targetValue = targetScrimAlpha,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.88f
+    val upwardScrollBlocker = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                return if (available.y < 0f && source == NestedScrollSource.UserInput) {
+                    Offset(0f, available.y)
+                } else {
+                    Offset.Zero
+                }
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        modifier = modifier.statusBarsPadding(),
+        contentWindowInsets = { WindowInsets.navigationBars },
+        scrimColor = Color.Black.copy(alpha = scrimAlpha.value),
+        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = maxSheetHeight)
+                .nestedScroll(upwardScrollBlocker),
+            content = content,
         )
     }
 }
@@ -320,24 +503,29 @@ fun ExtraClassBottomSheet(
         note: String?,
     ) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedSubject by remember(subjects) { mutableStateOf(subjects.firstOrNull()) }
     var subjectMenuExpanded by remember { mutableStateOf(false) }
     var componentType by remember { mutableStateOf(ComponentType.LECTURE) }
     var units by remember { mutableIntStateOf(ComponentType.LECTURE.defaultUnits) }
     var status by remember { mutableStateOf(AttendanceStatus.PRESENT) }
     var note by remember { mutableStateOf("") }
+    var saveState by remember { mutableStateOf(PulseConfirmState.IDLE) }
+    val reducedMotion = rememberReducedMotion()
     val extColors = AttendXThemeTokens.colors
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
-    ) {
+    LaunchedEffect(saveState) {
+        if (saveState == PulseConfirmState.CONFIRMED) {
+            delay(if (reducedMotion) 140L else 420L)
+            onDismiss()
+        }
+    }
+
+    AttendXModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -418,19 +606,15 @@ fun ExtraClassBottomSheet(
                     text = "Component",
                     style = MaterialTheme.typography.labelMedium,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ComponentType.entries.forEach { type ->
-                        FilterChip(
-                            selected = componentType == type,
-                            onClick = {
-                                componentType = type
-                                units = type.defaultUnits
-                            },
-                            shape = CircleShape,
-                            label = { Text(AttendXFormatters.componentLabel(type)) },
-                        )
-                    }
-                }
+                GlidingSegmentedControl(
+                    options = ComponentType.entries,
+                    selectedIndex = ComponentType.entries.indexOf(componentType),
+                    onSelect = { _, type ->
+                        componentType = type
+                        units = type.defaultUnits
+                    },
+                    labelProvider = { AttendXFormatters.componentLabel(it) },
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -495,9 +679,13 @@ fun ExtraClassBottomSheet(
                     ) {
                         Text("Cancel", style = MaterialTheme.typography.labelLarge)
                     }
-                    Button(
+                    PulseConfirmButton(
+                        text = "Save Class",
+                        confirmedText = "Saved",
+                        state = saveState,
+                        enabled = selectedSubject != null,
                         onClick = {
-                            val chosen = selectedSubject ?: return@Button
+                            val chosen = selectedSubject ?: return@PulseConfirmButton
                             onSave(
                                 chosen.id,
                                 componentType,
@@ -505,19 +693,37 @@ fun ExtraClassBottomSheet(
                                 status,
                                 note.trim().ifEmpty { null },
                             )
+                            saveState = PulseConfirmState.CONFIRMED
                         },
-                        enabled = selectedSubject != null,
-                        shape = RoundedCornerShape(8.dp),
                         modifier = Modifier
                             .weight(1f)
                             .heightIn(min = 50.dp),
-                    ) {
-                        Text("Save Class", style = MaterialTheme.typography.labelLarge)
-                    }
+                    )
                 }
             }
         }
     }
+}
+
+/** Shared Material 3 AlertDialog that participates in [FocusStageObserver] backdrop step-back. */
+@Composable
+fun AttendXAlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+) {
+    FocusStageObserver(active = true)
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier,
+        dismissButton = dismissButton,
+        title = title,
+        text = text,
+    )
 }
 
 /** Material 3 DatePickerDialog returning a UTC-aligned calendar epochDay. */

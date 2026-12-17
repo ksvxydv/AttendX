@@ -786,6 +786,22 @@ object AttendXIcons {
         }
     }
 
+    /** Clean 1.5dp upward chevron. */
+    val ChevronUp: ImageVector by lazy {
+        buildIcon("AttendX.ChevronUp") {
+            path(
+                stroke = Ink,
+                strokeLineWidth = 1.5f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ) {
+                moveTo(6.5f, 14.5f)
+                lineTo(12f, 9f)
+                lineTo(17.5f, 14.5f)
+            }
+        }
+    }
+
     /** Clean 1.5dp left chevron. */
     val ChevronLeft: ImageVector by lazy {
         buildIcon("AttendX.ChevronLeft") {
@@ -1078,6 +1094,23 @@ object AttendXIcons {
                 moveTo(9.8f, 13.4f)
                 lineTo(12f, 11.2f)
                 lineTo(14.2f, 13.4f)
+            }
+        }
+    }
+
+    /** Minimalist three-dot horizontal overflow trigger. */
+    val MoreHoriz: ImageVector by lazy {
+        buildIcon("AttendX.MoreHoriz") {
+            path(fill = Ink) {
+                moveTo(6.2f, 10.6f)
+                arcTo(1.4f, 1.4f, 0f, true, true, 6.19f, 10.6f)
+                close()
+                moveTo(12f, 10.6f)
+                arcTo(1.4f, 1.4f, 0f, true, true, 11.99f, 10.6f)
+                close()
+                moveTo(17.8f, 10.6f)
+                arcTo(1.4f, 1.4f, 0f, true, true, 17.79f, 10.6f)
+                close()
             }
         }
     }

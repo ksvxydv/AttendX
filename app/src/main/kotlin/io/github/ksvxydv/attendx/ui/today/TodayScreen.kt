@@ -23,24 +23,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
+import io.github.ksvxydv.attendx.ui.components.AttendXExtendedFloatingActionButton
 import io.github.ksvxydv.attendx.ui.components.AttendXIcons
 import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +55,7 @@ import io.github.ksvxydv.attendx.domain.AttendanceSummary
 import io.github.ksvxydv.attendx.domain.model.AttendanceStatus
 import io.github.ksvxydv.attendx.ui.components.AttendanceEligibilityBar
 import io.github.ksvxydv.attendx.ui.components.AttendXFormatters
+import io.github.ksvxydv.attendx.ui.components.AttendXModalBottomSheet
 import io.github.ksvxydv.attendx.ui.components.AttendanceStatusPills
 import io.github.ksvxydv.attendx.ui.components.ComponentShortBadge
 import io.github.ksvxydv.attendx.ui.components.CosmicHeroPanel
@@ -66,6 +63,11 @@ import io.github.ksvxydv.attendx.ui.components.CosmicOrbitalRing
 import io.github.ksvxydv.attendx.ui.components.ExtraClassBottomSheet
 import io.github.ksvxydv.attendx.ui.components.StandingBadge
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.MagneticContainer
+import io.github.ksvxydv.attendx.ui.components.motion.MaskedReveal
+import io.github.ksvxydv.attendx.ui.components.motion.SkeletonHandoff
+import io.github.ksvxydv.attendx.ui.components.motion.TodaySkeletonPlaceholder
+import io.github.ksvxydv.attendx.ui.components.motion.rubberBandOverscroll
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
 import kotlinx.coroutines.launch
@@ -83,6 +85,12 @@ fun TodayScreen(
 
     var showExtraClassSheet by remember { mutableStateOf(false) }
     var showCatchUpSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        viewModel.errorEvents.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     fun openMeetingUrl(rawUrl: String) {
         val normalized = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
@@ -107,78 +115,84 @@ fun TodayScreen(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             if (uiState.activeSemester != null && uiState.subjects.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = { showExtraClassSheet = true },
-                    shape = RoundedCornerShape(8.dp),
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                    ),
-                    icon = { Icon(AttendXIcons.AddExtraClass, contentDescription = null) },
-                    text = { Text("Extra Class", style = MaterialTheme.typography.labelLarge) },
-                )
+                MagneticContainer { innerModifier ->
+                    AttendXExtendedFloatingActionButton(
+                        onClick = { showExtraClassSheet = true },
+                        icon = {
+                            Icon(
+                                AttendXIcons.AddExtraClass,
+                                contentDescription = null,
+                                modifier = innerModifier,
+                            )
+                        },
+                        text = {
+                            Text(
+                                "Extra Class",
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = innerModifier,
+                            )
+                        },
+                    )
+                }
             }
         },
     ) { innerPadding ->
-        if (uiState.isLoading) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-            return@Scaffold
-        }
-
-        val hasClassesToday = uiState.todaySlots.isNotEmpty() || uiState.todayExtraClasses.isNotEmpty()
-        val allScheduledMarked = uiState.todaySlots.all { it.record != null }
-        val todayStatuses = uiState.todaySlots.mapNotNull { it.record?.status } +
-            uiState.todayExtraClasses.map { it.record.status }
-
-        val contextualIllustration = when {
-            !hasClassesToday -> TodayIllustrationState.NO_CLASSES
-            allScheduledMarked && todayStatuses.isNotEmpty() &&
-                todayStatuses.all { it == AttendanceStatus.CANCELLED } ->
-                TodayIllustrationState.ALL_CANCELLED
-            allScheduledMarked && todayStatuses.isNotEmpty() &&
-                todayStatuses.none { it == AttendanceStatus.ABSENT } &&
-                todayStatuses.any {
-                    it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
-                } -> TodayIllustrationState.ALL_ATTENDED
-            allScheduledMarked && todayStatuses.isNotEmpty() &&
-                todayStatuses.none {
-                    it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
-                } &&
-                todayStatuses.any { it == AttendanceStatus.ABSENT } ->
-                TodayIllustrationState.ALL_MISSED
-            else -> null
-        }
-
-        LazyColumn(
+        SkeletonHandoff(
+            isLoading = uiState.isLoading,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            skeleton = { TodaySkeletonPlaceholder() },
         ) {
+            val hasClassesToday = uiState.todaySlots.isNotEmpty() || uiState.todayExtraClasses.isNotEmpty()
+            val allScheduledMarked = uiState.todaySlots.all { it.record != null }
+            val todayStatuses = uiState.todaySlots.mapNotNull { it.record?.status } +
+                uiState.todayExtraClasses.map { it.record.status }
+
+            val contextualIllustration = when {
+                !hasClassesToday -> TodayIllustrationState.NO_CLASSES
+                allScheduledMarked && todayStatuses.isNotEmpty() &&
+                    todayStatuses.all { it == AttendanceStatus.CANCELLED } ->
+                    TodayIllustrationState.ALL_CANCELLED
+                allScheduledMarked && todayStatuses.isNotEmpty() &&
+                    todayStatuses.none { it == AttendanceStatus.ABSENT } &&
+                    todayStatuses.any {
+                        it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
+                    } -> TodayIllustrationState.ALL_ATTENDED
+                allScheduledMarked && todayStatuses.isNotEmpty() &&
+                    todayStatuses.none {
+                        it == AttendanceStatus.PRESENT || it == AttendanceStatus.EXCUSED
+                    } &&
+                    todayStatuses.any { it == AttendanceStatus.ABSENT } ->
+                    TodayIllustrationState.ALL_MISSED
+                else -> null
+            }
+
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .rubberBandOverscroll(),
+                contentPadding = PaddingValues(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
             item(key = "overall_ring") {
-                OverallSummaryHeroCard(
-                    todayEpochDay = uiState.todayEpochDay,
-                    summary = uiState.overallSummary,
-                    ringProgressFraction = uiState.ringProgressFraction,
-                )
+                MaskedReveal(replayKey = "today_hero") {
+                    OverallSummaryHeroCard(
+                        todayEpochDay = uiState.todayEpochDay,
+                        summary = uiState.overallSummary,
+                        ringProgressFraction = uiState.ringProgressFraction,
+                    )
+                }
             }
 
             if (uiState.unmarkedPastItems.isNotEmpty()) {
                 item(key = "catch_up_banner") {
-                    CatchUpBannerCard(
-                        count = uiState.unmarkedPastItems.size,
-                        onClick = { showCatchUpSheet = true },
-                    )
+                    MaskedReveal(replayKey = "today_catchup") {
+                        CatchUpBannerCard(
+                            count = uiState.unmarkedPastItems.size,
+                            onClick = { showCatchUpSheet = true },
+                        )
+                    }
                 }
             }
 
@@ -288,10 +302,7 @@ fun TodayScreen(
                     )
                 }
             }
-
-            item(key = "fab_spacer") {
-                Spacer(modifier = Modifier.height(84.dp))
-            }
+        }
         }
     }
 
@@ -308,7 +319,6 @@ fun TodayScreen(
                     status = status,
                     note = note,
                 )
-                showExtraClassSheet = false
             },
         )
     }
@@ -375,7 +385,7 @@ private fun OverallSummaryHeroCard(
                     progressFraction = ringProgressFraction,
                     targetPercent = summary.targetPercent,
                     isOnTrack = summary.isOnTrack,
-                    onDarkSurface = true,
+                    onDarkSurface = extColors.isDark,
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -383,7 +393,7 @@ private fun OverallSummaryHeroCard(
                 ) {
                     StandingBadge(
                         standing = summary.standing,
-                        onDarkHero = true,
+                        onDarkHero = extColors.isDark,
                     )
                     Text(
                         text = "Target ${summary.targetPercent}%",
@@ -523,22 +533,29 @@ private fun TodaySlotCard(
             ) {
                 StandingBadge(standing = item.subjectSummary.standing)
                 if (onJoinMeeting != null) {
-                    OutlinedButton(
-                        onClick = onJoinMeeting,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, extColors.border),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = AttendXIcons.JoinMeeting,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Join Meeting",
-                            style = MaterialTheme.typography.labelSmall,
-                        )
+                    MagneticContainer { innerModifier ->
+                        OutlinedButton(
+                            onClick = onJoinMeeting,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, extColors.border),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Row(
+                                modifier = innerModifier,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = AttendXIcons.JoinMeeting,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = "Join Meeting",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -624,21 +641,15 @@ private fun TodayExtraClassCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CatchUpBottomSheet(
     items: List<UnmarkedPastOccurrenceItem>,
     onDismiss: () -> Unit,
     onMark: (UnmarkedPastOccurrenceItem, AttendanceStatus) -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val extColors = AttendXThemeTokens.colors
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = if (extColors.isDark) MaterialTheme.colorScheme.surfaceContainer else extColors.cardBackground,
-    ) {
+    AttendXModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -658,6 +669,7 @@ private fun CatchUpBottomSheet(
                 )
             } else {
                 LazyColumn(
+                    modifier = Modifier.weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     contentPadding = PaddingValues(vertical = 8.dp),
                 ) {

@@ -20,14 +20,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -77,8 +74,17 @@ import io.github.ksvxydv.attendx.ui.components.AttendXIcons
 import io.github.ksvxydv.attendx.ui.components.CosmicHeroPanel
 import io.github.ksvxydv.attendx.ui.components.StandingBadge
 import io.github.ksvxydv.attendx.ui.components.StripeCard
+import io.github.ksvxydv.attendx.ui.components.motion.AnalyticsSkeletonPlaceholder
+import io.github.ksvxydv.attendx.ui.components.motion.GlidingSegmentedControl
+import io.github.ksvxydv.attendx.ui.components.motion.MaskedReveal
+import io.github.ksvxydv.attendx.ui.components.motion.SkeletonHandoff
+import io.github.ksvxydv.attendx.ui.components.motion.rubberBandOverscroll
 import io.github.ksvxydv.attendx.ui.theme.AttendXMetricText
 import io.github.ksvxydv.attendx.ui.theme.AttendXThemeTokens
+import io.github.ksvxydv.attendx.ui.theme.CosmosPureWhite
+import io.github.ksvxydv.attendx.ui.theme.LightCoolStone
+import io.github.ksvxydv.attendx.ui.theme.LightHeroBorder
+import io.github.ksvxydv.attendx.ui.theme.LightObsidianInk
 
 /** Analytics screen showing Vico attendance trend charts and ProjectionEngine semester-end forecasts. */
 @Composable
@@ -88,84 +94,111 @@ fun AnalyticsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (uiState.isLoading) {
-        Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
-        return
-    }
-
-    if (uiState.subjects.isEmpty()) {
-        AnalyticsEmptySubjectsState(modifier = modifier)
-        return
-    }
-
-    val selected = uiState.selectedSubject ?: return
-
-    LazyColumn(
+    SkeletonHandoff(
+        isLoading = uiState.isLoading,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        skeleton = { AnalyticsSkeletonPlaceholder() },
     ) {
-        item(key = "overall_banner") {
-            OverallAnalyticsCard(uiState = uiState)
-        }
+        if (uiState.subjects.isEmpty()) {
+            AnalyticsEmptySubjectsState(modifier = Modifier.fillMaxSize())
+        } else {
+            val selected = uiState.selectedSubject
+            if (selected != null) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .rubberBandOverscroll(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    item(key = "overall_banner") {
+                        MaskedReveal(replayKey = "analytics_hero") {
+                            OverallAnalyticsCard(uiState = uiState)
+                        }
+                    }
 
-        item(key = "subject_selector") {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(
-                    items = uiState.subjects,
-                    key = { it.subject.id },
-                ) { item ->
-                    val isSelected = item.subject.id == selected.subject.id
-                    val pctText = AttendXFormatters.formatPercentFromHundredths(
-                        item.summary.percentageHundredths,
-                    )
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { viewModel.selectSubject(item.subject.id) },
-                        shape = CircleShape,
-                        leadingIcon = {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(item.subject.colorArgb)),
-                            )
-                        },
-                        label = {
-                            Text(
-                                text = "${item.subject.code ?: item.subject.name} · $pctText",
-                                style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
+                    item(key = "subject_selector") {
+                        val extColors = AttendXThemeTokens.colors
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            items(
+                                items = uiState.subjects,
+                                key = { it.subject.id },
+                            ) { item ->
+                                val isSelected = item.subject.id == selected.subject.id
+                                val pctText = AttendXFormatters.formatPercentFromHundredths(
+                                    item.summary.percentageHundredths,
+                                )
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.selectSubject(item.subject.id) },
+                                    shape = CircleShape,
+                                    colors = if (extColors.isDark) {
+                                        FilterChipDefaults.filterChipColors()
+                                    } else {
+                                        FilterChipDefaults.filterChipColors(
+                                            containerColor = CosmosPureWhite,
+                                            labelColor = extColors.muted,
+                                            selectedContainerColor = LightCoolStone,
+                                            selectedLabelColor = LightObsidianInk,
+                                        )
+                                    },
+                                    border = if (extColors.isDark) {
+                                        FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isSelected,
+                                        )
+                                    } else {
+                                        FilterChipDefaults.filterChipBorder(
+                                            enabled = true,
+                                            selected = isSelected,
+                                            borderColor = LightHeroBorder,
+                                            selectedBorderColor = LightObsidianInk.copy(alpha = 0.25f),
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(item.subject.colorArgb)),
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "${item.subject.code ?: item.subject.name} · $pctText",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "trend_chart_card") {
+                        SubjectTrendChartCard(
+                            item = selected,
+                            granularity = uiState.granularity,
+                            onGranularityChange = viewModel::setGranularity,
+                        )
+                    }
+
+                    item(key = "projection_card") {
+                        SemesterProjectionCard(item = selected)
+                    }
+
+                    item(key = "all_projections_card") {
+                        AllSubjectsProjectionOverviewCard(
+                            subjects = uiState.subjects,
+                            selectedSubjectId = selected.subject.id,
+                            onSelectSubject = viewModel::selectSubject,
+                        )
+                    }
                 }
             }
-        }
-
-        item(key = "trend_chart_card") {
-            SubjectTrendChartCard(
-                item = selected,
-                granularity = uiState.granularity,
-                onGranularityChange = viewModel::setGranularity,
-            )
-        }
-
-        item(key = "projection_card") {
-            SemesterProjectionCard(item = selected)
-        }
-
-        item(key = "all_projections_card") {
-            AllSubjectsProjectionOverviewCard(
-                subjects = uiState.subjects,
-                selectedSubjectId = selected.subject.id,
-                onSelectSubject = viewModel::selectSubject,
-            )
         }
     }
 }
@@ -246,14 +279,14 @@ private fun OverallAnalyticsCard(uiState: AnalyticsUiState) {
                 }
                 StandingBadge(
                     standing = summary.standing,
-                    onDarkHero = true,
+                    onDarkHero = extColors.isDark,
                 )
             }
             AttendanceEligibilityBar(
                 progressFraction = progressFraction,
                 targetPercent = summary.targetPercent,
                 isOnTrack = summary.isOnTrack,
-                onDarkSurface = true,
+                onDarkSurface = extColors.isDark,
             )
         }
     }
@@ -309,28 +342,17 @@ private fun SubjectTrendChartCard(
                 StandingBadge(standing = item.summary.standing)
             }
 
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                TrendGranularity.entries.forEachIndexed { index, option ->
-                    SegmentedButton(
-                        selected = granularity == option,
-                        onClick = { onGranularityChange(option) },
-                        shape = SegmentedButtonDefaults.itemShape(
-                            index = index,
-                            count = TrendGranularity.entries.size,
-                            baseShape = RoundedCornerShape(8.dp),
-                        ),
-                        label = {
-                            Text(
-                                text = when (option) {
-                                    TrendGranularity.WEEKLY -> "Weekly"
-                                    TrendGranularity.MONTHLY -> "Monthly"
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        },
-                    )
-                }
-            }
+            GlidingSegmentedControl(
+                options = TrendGranularity.entries,
+                selectedIndex = TrendGranularity.entries.indexOf(granularity),
+                onSelect = { _, option -> onGranularityChange(option) },
+                labelProvider = { option ->
+                    when (option) {
+                        TrendGranularity.WEEKLY -> "Weekly"
+                        TrendGranularity.MONTHLY -> "Monthly"
+                    }
+                },
+            )
 
             if (item.trendPoints.isEmpty()) {
                 SubjectZeroLoggedClassesBox(

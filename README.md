@@ -9,7 +9,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Offline First](https://img.shields.io/badge/100%25-Offline%20%26%20Private-111215?style=for-the-badge)](https://github.com/ksvxydv/AttendX)
 
-[**Download Latest APK**](https://github.com/ksvxydv/AttendX/releases/latest/download/AttendX-v1.0.0.apk) · [**All Releases**](https://github.com/ksvxydv/AttendX/releases)
+[**Download Latest APK**](https://github.com/ksvxydv/AttendX/releases/latest) · [**All Releases**](https://github.com/ksvxydv/AttendX/releases)
 
 </div>
 
@@ -29,7 +29,7 @@
 
 ## Installation
 
-1. Download **`AttendX-v1.0.0.apk`** from the [Latest Release](https://github.com/ksvxydv/AttendX/releases/latest) page on your Android phone (Android 8.0 or higher).
+1. Download **`AttendX-v1.1.0.apk`** from the [Latest Release](https://github.com/ksvxydv/AttendX/releases/latest) page on your Android phone (Android 8.0 or higher).
 2. Open the downloaded `.apk` file and allow **Install unknown apps** for your browser or file manager if prompted.
 3. *(Optional)* For reliable class-end reminders on aggressive battery-saving ROMs, set **App Info → Battery → Unrestricted**.
 
