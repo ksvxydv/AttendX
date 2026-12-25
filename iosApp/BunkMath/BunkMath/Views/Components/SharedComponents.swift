@@ -63,14 +63,7 @@ struct SharedMetricChip: View {
         )
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(palette.subtleSurface)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(palette.border, lineWidth: 1)
-        )
+        .obsidianGlass(level: .subtle, cornerRadius: 8)
     }
 }
 
@@ -113,14 +106,7 @@ struct ComponentBadge: View {
             .frame(minWidth: 20)
             .padding(.horizontal, 5)
             .padding(.vertical, 2)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(palette.subtleSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
+            .obsidianGlass(level: .subtle, cornerRadius: 5)
     }
 }
 
@@ -136,14 +122,7 @@ struct UnitsBadge: View {
             .foregroundStyle(palette.textMuted)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(palette.subtleSurface)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
+            .obsidianGlass(level: .subtle, cornerRadius: 5)
     }
 }
 

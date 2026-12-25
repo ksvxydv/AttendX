@@ -45,12 +45,11 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         // Appearance
                         BunkMathCard {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 14) {
                                 HStack(spacing: 10) {
-                                    BlurCrossfadeIcon(
-                                        systemName: themeManager.mode.systemImage,
-                                        font: .title3,
-                                        color: palette.textPrimary
+                                    EclipseCelestialGlyph(
+                                        darkMix: colorScheme == .dark ? 1.0 : 0.0,
+                                        size: 24
                                     )
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("Appearance")
@@ -62,15 +61,13 @@ struct SettingsView: View {
                                     }
                                 }
 
-                                GlidingSegmentedControl(
-                                    options: AppearanceMode.allCases,
-                                    selection: $themeManager.mode,
-                                    label: { $0.displayName }
+                                EclipseAppearanceControl(
+                                    mode: $themeManager.mode,
+                                    onCommit: { newMode in
+                                        store.updateAppearanceMode(newMode)
+                                    }
                                 )
-                                .accessibilityIdentifier("appearance_segmented_picker")
-                                .onChange(of: themeManager.mode) { _, newMode in
-                                    store.updateAppearanceMode(newMode)
-                                }
+                                .accessibilityIdentifier("appearance_eclipse_control")
                             }
                         }
 
@@ -746,7 +743,8 @@ private struct SettingsHoldConfirmSheet: View {
                 .padding(.vertical, 10)
             }
             .padding(20)
-            .background(palette.canvas)
+            .obsidianSheetBacking()
+            .presentationDragIndicator(.visible)
             .presentationDetents([.fraction(0.40)])
         }
     }

@@ -14,12 +14,14 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var nextClassTime: String?
     var updatedEpochDay: Int64
 
-    // Additional metadata for monochrome progress bar, holiday banners, and smart refresh scheduling.
+    // Additional metadata for monochrome progress bar, holiday banners, theme sync, and smart refresh scheduling.
     var hasActiveSemester: Bool
     var isOnTrack: Bool
     var targetPercent: Int
     var nextClassEndEpochSeconds: Double?
     var todayHolidayLabel: String?
+    /// Persisted appearance mode (`"system"`, `"light"`, `"dark"`) so the widget mirrors the app theme immediately.
+    var themeMode: String
 
     init(
         semesterName: String,
@@ -36,7 +38,8 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         isOnTrack: Bool = true,
         targetPercent: Int = 75,
         nextClassEndEpochSeconds: Double? = nil,
-        todayHolidayLabel: String? = nil
+        todayHolidayLabel: String? = nil,
+        themeMode: String = "system"
     ) {
         self.semesterName = semesterName
         self.overallPercentText = overallPercentText
@@ -53,6 +56,28 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.targetPercent = min(max(targetPercent, 1), 100)
         self.nextClassEndEpochSeconds = nextClassEndEpochSeconds
         self.todayHolidayLabel = todayHolidayLabel
+        self.themeMode = themeMode
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.semesterName = try container.decode(String.self, forKey: .semesterName)
+        self.overallPercentText = try container.decode(String.self, forKey: .overallPercentText)
+        self.overallPercentValue = try container.decode(Double.self, forKey: .overallPercentValue)
+        self.attendedUnits = try container.decode(Int.self, forKey: .attendedUnits)
+        self.heldUnits = try container.decode(Int.self, forKey: .heldUnits)
+        self.statusText = try container.decode(String.self, forKey: .statusText)
+        self.remainingClassesToday = try container.decode(Int.self, forKey: .remainingClassesToday)
+        self.nextClassTitle = try container.decodeIfPresent(String.self, forKey: .nextClassTitle)
+        self.nextClassTime = try container.decodeIfPresent(String.self, forKey: .nextClassTime)
+        self.updatedEpochDay = try container.decode(Int64.self, forKey: .updatedEpochDay)
+        self.hasActiveSemester = try container.decodeIfPresent(Bool.self, forKey: .hasActiveSemester) ?? true
+        self.isOnTrack = try container.decodeIfPresent(Bool.self, forKey: .isOnTrack) ?? true
+        let decodedTarget = try container.decodeIfPresent(Int.self, forKey: .targetPercent) ?? 75
+        self.targetPercent = min(max(decodedTarget, 1), 100)
+        self.nextClassEndEpochSeconds = try container.decodeIfPresent(Double.self, forKey: .nextClassEndEpochSeconds)
+        self.todayHolidayLabel = try container.decodeIfPresent(String.self, forKey: .todayHolidayLabel)
+        self.themeMode = try container.decodeIfPresent(String.self, forKey: .themeMode) ?? "system"
     }
 
     /// Clamped progress fraction (`0.0...1.0`) for monochrome progress bars.

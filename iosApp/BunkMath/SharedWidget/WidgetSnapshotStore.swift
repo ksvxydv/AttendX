@@ -23,11 +23,13 @@ nonisolated final class WidgetSnapshotStore: WidgetSnapshotStoring, @unchecked S
     static let appGroupId = "group.io.github.ksvxydv.bunkmath"
     static let snapshotFileName = "widget_snapshot.json"
     static let userDefaultsKey = "bunkmath.widget.snapshot.v1"
+    static let appearanceModeKey = "bunkmath.appearanceMode"
 
     static let shared = WidgetSnapshotStore()
 
     private let fileURLOverride: URL?
     private let userDefaults: UserDefaults
+    private let appGroupDefaults: UserDefaults?
     private let fileManager: FileManager
     private let reloadHandler: @Sendable () -> Void
     private let lock = NSLock()
@@ -43,6 +45,7 @@ nonisolated final class WidgetSnapshotStore: WidgetSnapshotStoring, @unchecked S
     init(
         fileURL: URL? = nil,
         userDefaults: UserDefaults = .standard,
+        appGroupDefaults: UserDefaults? = UserDefaults(suiteName: WidgetSnapshotStore.appGroupId),
         fileManager: FileManager = .default,
         reloadHandler: @escaping @Sendable () -> Void = {
             WidgetCenter.shared.reloadAllTimelines()
@@ -50,8 +53,33 @@ nonisolated final class WidgetSnapshotStore: WidgetSnapshotStoring, @unchecked S
     ) {
         self.fileURLOverride = fileURL
         self.userDefaults = userDefaults
+        self.appGroupDefaults = appGroupDefaults
         self.fileManager = fileManager
         self.reloadHandler = reloadHandler
+    }
+
+    /// Persists the user-selected appearance mode (`"system"`, `"light"`, `"dark"`) to the
+    /// App Group `UserDefaults` (with fallback) and optionally triggers `reloadAllTimelines()`.
+    func saveAppearanceMode(_ rawValue: String, reload: Bool = true) {
+        lock.lock()
+        let normalized = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let appGroupDefaults {
+            appGroupDefaults.set(normalized, forKey: Self.appearanceModeKey)
+        }
+        userDefaults.set(normalized, forKey: Self.appearanceModeKey)
+        lock.unlock()
+
+        if reload {
+            reloadHandler()
+        }
+    }
+
+    /// Reads the persisted appearance mode from the App Group suite (falling back to standard defaults).
+    func loadAppearanceMode() -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return appGroupDefaults?.string(forKey: Self.appearanceModeKey)
+            ?? userDefaults.string(forKey: Self.appearanceModeKey)
     }
 
     /// Convenience static loader matching the WidgetKit `TimelineProvider` contract.

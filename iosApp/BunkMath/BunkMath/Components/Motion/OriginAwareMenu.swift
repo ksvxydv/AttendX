@@ -58,7 +58,17 @@ struct OriginAwareMenuAnchor<Trigger: View>: View {
             }
             .padding(6)
             .frame(minWidth: 184, maxWidth: 240, alignment: .leading)
-            .background(palette.isDark ? Color(hex: 0x131419) : palette.cardBackground)
+            .presentationBackground {
+                ObsidianModalBackdropView()
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(
+                        palette.isDark ? Color.white.opacity(0.14) : Color.black.opacity(0.08),
+                        lineWidth: 0.75
+                    )
+                    .allowsHitTesting(false)
+            }
             .presentationCompactAdaptation(.popover)
         }
     }

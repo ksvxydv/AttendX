@@ -740,7 +740,8 @@ private struct DeleteConfirmSheet: View {
                     .padding(.vertical, 10)
             }
             .padding(20)
-            .background(palette.canvas)
+            .obsidianSheetBacking()
+            .presentationDragIndicator(.visible)
             .presentationDetents([.fraction(0.36)])
         }
     }

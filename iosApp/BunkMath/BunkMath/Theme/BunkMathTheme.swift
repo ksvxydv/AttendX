@@ -1,5 +1,6 @@
 import Combine
 import SwiftUI
+import UIKit
 
 /// User-selectable appearance mode persisted in `UserDefaults`.
 enum AppearanceMode: String, CaseIterable, Identifiable {
@@ -34,7 +35,9 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Manages and persists the active `AppearanceMode` in `UserDefaults`.
+/// Manages and persists the active `AppearanceMode` in `UserDefaults` and mirrors it
+/// to the App Group container (`group.io.github.ksvxydv.bunkmath`) so `BunkMathWidget`
+/// stays visually synchronized immediately after theme changes.
 @MainActor
 final class ThemeManager: ObservableObject {
     static let storageKey = "bunkmath.appearanceMode"
@@ -42,6 +45,9 @@ final class ThemeManager: ObservableObject {
     @Published var mode: AppearanceMode {
         didSet {
             defaults.set(mode.rawValue, forKey: Self.storageKey)
+            if mode != oldValue {
+                WidgetSnapshotStore.shared.saveAppearanceMode(mode.rawValue)
+            }
         }
     }
 
@@ -50,7 +56,10 @@ final class ThemeManager: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.string(forKey: Self.storageKey)
-        self.mode = stored.flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        let resolved = stored.flatMap(AppearanceMode.init(rawValue:)) ?? .system
+        self.mode = resolved
+        // Keep the App Group theme preference aligned on launch without triggering extra reloads.
+        WidgetSnapshotStore.shared.saveAppearanceMode(resolved.rawValue, reload: false)
     }
 
     var preferredColorScheme: ColorScheme? {
@@ -199,9 +208,331 @@ struct BunkMathPalette {
     }
 }
 
+// MARK: - Obsidian Liquid Glass System (Android ObsidianGlass.kt Parity)
+
+/// Tiered Apple Liquid Glass elevation levels derived from the monochrome palette shared
+/// across `EclipseThemeToggle`, cards, sheets, popovers, and widget chrome.
+enum ObsidianGlassLevel: Sendable {
+    /// High-opacity modal bottom sheets and popup menus that cleanly block underlying text.
+    case modalSheet
+    /// Floating chrome surfaces — stronger translucency, crisp directional rim, sheen, shadow.
+    case floatingChrome
+    /// Buttons, pills, switches, segmented controls — raised glass thumb aesthetic.
+    case control
+    /// Hero summary cards & Settings containers — calmer smoked obsidian or milky light glass.
+    case card
+    /// Secondary chips & badges — ultra-light hairline rim and faint fill.
+    case subtle
+}
+
+/// Resolved monochrome glass rendering tokens for a given level and appearance.
+struct ObsidianGlassStyle: Sendable {
+    let fillTop: Color
+    let fillMid: Color
+    let fillBottom: Color
+    let sheenColor: Color
+    let bottomGlowColor: Color
+    let rimTopLeft: Color
+    let rimMid: Color
+    let rimBottomRight: Color
+    let rimWidth: CGFloat
+    let shadowKeyOpacity: Double
+    let shadowAmbientOpacity: Double
+    let shadowKeyOffsetY: CGFloat
+    let shadowAmbientOffsetY: CGFloat
+}
+
+/// Resolved recessed glass track tokens matching Android `EclipseThemeToggle`.
+struct ObsidianGlassTrackStyle: Sendable {
+    let fillTop: Color
+    let fillMid: Color
+    let fillBottom: Color
+    let innerTopShade: Color
+    let innerBottomGlow: Color
+    let rimTop: Color
+    let rimMid: Color
+    let rimBottom: Color
+    let rimWidth: CGFloat
+    let shadowKeyOpacity: Double
+    let shadowAmbientOpacity: Double
+    let shadowKeyOffsetY: CGFloat
+    let shadowAmbientOffsetY: CGFloat
+}
+
+/// Single source of truth for monochrome Liquid Glass fills, specular rims, sheens, and shadows.
+enum ObsidianGlassTokens {
+    static let lightThumbTop = Color(hex: 0xFFFFFF)
+    static let lightThumbMid = Color(hex: 0xF6F6F8)
+    static let lightThumbBottom = Color(hex: 0xEBEBEE)
+
+    static let lightTrackTop = Color(hex: 0xE7E7EA)
+    static let lightTrackMid = Color(hex: 0xF3F3F5)
+    static let lightTrackBottom = Color(hex: 0xE4E4E7)
+
+    static let darkThumbTop = Color(hex: 0x282A2F)
+    static let darkThumbMid = Color(hex: 0x17181C)
+    static let darkThumbBottom = Color(hex: 0x101114)
+
+    static let darkTrackTop = Color(hex: 0x0A0B0D)
+    static let darkTrackMid = Color(hex: 0x141518)
+    static let darkTrackBottom = Color(hex: 0x0B0C0E)
+
+    static let lightModalTop = Color(hex: 0xF8F8FA)
+    static let lightModalMid = Color(hex: 0xF5F5F7)
+    static let lightModalBottom = Color(hex: 0xF1F1F4)
+
+    static let darkModalTop = Color(hex: 0x0E1014)
+    static let darkModalMid = Color(hex: 0x0B0C0F)
+    static let darkModalBottom = Color(hex: 0x08090B)
+
+    static func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double {
+        a + (b - a) * min(max(t, 0), 1)
+    }
+
+    static func lerpColor(_ light: Color, _ dark: Color, _ mix: Double) -> Color {
+        let t = min(max(mix, 0), 1)
+        let l = UIColor(light)
+        let d = UIColor(dark)
+        var lr: CGFloat = 0, lg: CGFloat = 0, lb: CGFloat = 0, la: CGFloat = 0
+        var dr: CGFloat = 0, dg: CGFloat = 0, db: CGFloat = 0, da: CGFloat = 0
+        l.getRed(&lr, green: &lg, blue: &lb, alpha: &la)
+        d.getRed(&dr, green: &dg, blue: &db, alpha: &da)
+        return Color(
+            .sRGB,
+            red: Double(lr) + (Double(dr) - Double(lr)) * t,
+            green: Double(lg) + (Double(dg) - Double(lg)) * t,
+            blue: Double(lb) + (Double(db) - Double(lb)) * t,
+            opacity: Double(la) + (Double(da) - Double(la)) * t
+        )
+    }
+
+    static func resolve(level: ObsidianGlassLevel, darkMix: Double, pressed: Bool = false) -> ObsidianGlassStyle {
+        let g = min(max(darkMix, 0), 1)
+        let p = pressed ? 1.0 : 0.0
+
+        switch level {
+        case .modalSheet:
+            return ObsidianGlassStyle(
+                fillTop: lerpColor(lightModalTop.opacity(0.975), darkModalTop.opacity(0.97), g),
+                fillMid: lerpColor(lightModalMid.opacity(0.985), darkModalMid.opacity(0.98), g),
+                fillBottom: lerpColor(lightModalBottom.opacity(0.99), darkModalBottom.opacity(0.985), g),
+                sheenColor: Color.white.opacity(lerp(0.36, 0.11, g) + lerp(0.10, 0.09, g) * p),
+                bottomGlowColor: Color.white.opacity(lerp(0.24, 0.04, g)),
+                rimTopLeft: Color.white.opacity(lerp(0.90, 0.36, g) + lerp(0.08, 0.18, g) * p),
+                rimMid: lerpColor(Color.black.opacity(0.06), Color.white.opacity(0.09), g),
+                rimBottomRight: lerpColor(Color.black.opacity(0.12), Color.white.opacity(0.18), g),
+                rimWidth: 1.0,
+                shadowKeyOpacity: lerp(0.14, 0.48, g),
+                shadowAmbientOpacity: lerp(0.08, 0.28, g),
+                shadowKeyOffsetY: 1.5,
+                shadowAmbientOffsetY: 4.0
+            )
+        case .floatingChrome:
+            return ObsidianGlassStyle(
+                fillTop: lerpColor(lightThumbTop.opacity(0.84), darkThumbTop.opacity(0.72), g),
+                fillMid: lerpColor(lightThumbMid.opacity(0.78), darkThumbMid.opacity(0.78), g),
+                fillBottom: lerpColor(lightThumbBottom.opacity(0.80), darkThumbBottom.opacity(0.84), g),
+                sheenColor: Color.white.opacity(lerp(0.72, 0.20, g) + lerp(0.18, 0.16, g) * p),
+                bottomGlowColor: Color.white.opacity(lerp(0.48, 0.08, g)),
+                rimTopLeft: Color.white.opacity(lerp(0.94, 0.42, g) + lerp(0.06, 0.20, g) * p),
+                rimMid: lerpColor(Color.black.opacity(0.06), Color.white.opacity(0.10), g),
+                rimBottomRight: lerpColor(Color.black.opacity(0.14), Color.white.opacity(0.24), g),
+                rimWidth: 1.0,
+                shadowKeyOpacity: lerp(0.12, 0.44, g),
+                shadowAmbientOpacity: lerp(0.065, 0.24, g),
+                shadowKeyOffsetY: 1.5,
+                shadowAmbientOffsetY: 4.0
+            )
+        case .control:
+            let keyAlpha = lerp(0.10, 0.42, g)
+            return ObsidianGlassStyle(
+                fillTop: lerpColor(lightThumbTop, darkThumbTop, g),
+                fillMid: lerpColor(lightThumbMid, darkThumbMid, g),
+                fillBottom: lerpColor(lightThumbBottom, darkThumbBottom, g),
+                sheenColor: Color.white.opacity(lerp(0.85, 0.16, g) + lerp(0.13, 0.14, g) * p),
+                bottomGlowColor: Color.white.opacity(lerp(0.55, 0.07, g)),
+                rimTopLeft: Color.white.opacity(lerp(0.96, 0.40, g) + lerp(0.04, 0.18, g) * p),
+                rimMid: lerpColor(Color.black.opacity(0.07), Color.white.opacity(0.09), g),
+                rimBottomRight: lerpColor(Color.black.opacity(0.12), Color.white.opacity(0.22), g),
+                rimWidth: 1.0,
+                shadowKeyOpacity: keyAlpha,
+                shadowAmbientOpacity: keyAlpha * 0.55,
+                shadowKeyOffsetY: 1.1,
+                shadowAmbientOffsetY: 2.8
+            )
+        case .card:
+            return ObsidianGlassStyle(
+                fillTop: lerpColor(lightThumbTop.opacity(0.95), darkTrackMid.opacity(0.88), g),
+                fillMid: lerpColor(lightThumbMid.opacity(0.93), darkTrackBottom.opacity(0.86), g),
+                fillBottom: lerpColor(lightThumbBottom.opacity(0.91), darkTrackTop.opacity(0.88), g),
+                sheenColor: Color.white.opacity(lerp(0.32, 0.07, g) + lerp(0.10, 0.08, g) * p),
+                bottomGlowColor: Color.white.opacity(lerp(0.18, 0.03, g)),
+                rimTopLeft: Color.white.opacity(lerp(0.82, 0.22, g) + lerp(0.12, 0.14, g) * p),
+                rimMid: lerpColor(Color.black.opacity(0.06), Color.white.opacity(0.07), g),
+                rimBottomRight: lerpColor(Color.black.opacity(0.10), Color.white.opacity(0.13), g),
+                rimWidth: 0.9,
+                shadowKeyOpacity: lerp(0.055, 0.24, g),
+                shadowAmbientOpacity: lerp(0.025, 0.12, g),
+                shadowKeyOffsetY: 1.0,
+                shadowAmbientOffsetY: 2.2
+            )
+        case .subtle:
+            return ObsidianGlassStyle(
+                fillTop: lerpColor(lightThumbTop.opacity(0.68), Color.white.opacity(0.11), g),
+                fillMid: lerpColor(lightTrackMid.opacity(0.55), Color.white.opacity(0.07), g),
+                fillBottom: lerpColor(lightTrackTop.opacity(0.48), Color.white.opacity(0.05), g),
+                sheenColor: Color.white.opacity(lerp(0.20, 0.06, g) + lerp(0.10, 0.08, g) * p),
+                bottomGlowColor: Color.white.opacity(lerp(0.12, 0.02, g)),
+                rimTopLeft: Color.white.opacity(lerp(0.68, 0.22, g) + lerp(0.15, 0.14, g) * p),
+                rimMid: lerpColor(Color.black.opacity(0.06), Color.white.opacity(0.08), g),
+                rimBottomRight: lerpColor(Color.black.opacity(0.09), Color.white.opacity(0.12), g),
+                rimWidth: 0.75,
+                shadowKeyOpacity: 0,
+                shadowAmbientOpacity: 0,
+                shadowKeyOffsetY: 0,
+                shadowAmbientOffsetY: 0
+            )
+        }
+    }
+
+    static func resolveTrack(darkMix: Double) -> ObsidianGlassTrackStyle {
+        let g = min(max(darkMix, 0), 1)
+        let keyAlpha = lerp(0.075, 0.28, g)
+        return ObsidianGlassTrackStyle(
+            fillTop: lerpColor(lightTrackTop, darkTrackTop, g),
+            fillMid: lerpColor(lightTrackMid, darkTrackMid, g),
+            fillBottom: lerpColor(lightTrackBottom, darkTrackBottom, g),
+            innerTopShade: lerpColor(Color.black.opacity(0.085), Color.white.opacity(0.06), g),
+            innerBottomGlow: lerpColor(Color.white.opacity(0.65), Color.white.opacity(0.05), g),
+            rimTop: lerpColor(Color.black.opacity(0.11), Color.white.opacity(0.24), g),
+            rimMid: lerpColor(Color.black.opacity(0.06), Color.white.opacity(0.08), g),
+            rimBottom: lerpColor(Color.white.opacity(0.72), Color.white.opacity(0.15), g),
+            rimWidth: 0.9,
+            shadowKeyOpacity: keyAlpha,
+            shadowAmbientOpacity: keyAlpha * 0.55,
+            shadowKeyOffsetY: 1.0,
+            shadowAmbientOffsetY: 2.5
+        )
+    }
+}
+
+/// Reusable Obsidian Liquid Glass surface modifier using directional specular rims,
+/// subtle internal radial sheen, lower bounce glow, and grounded monochrome shadows.
+struct ObsidianGlassModifier: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let level: ObsidianGlassLevel
+    let cornerRadius: CGFloat
+    var pressed: Bool = false
+
+    func body(content: Content) -> some View {
+        let darkMix = colorScheme == .dark ? 1.0 : 0.0
+        let style = ObsidianGlassTokens.resolve(level: level, darkMix: darkMix, pressed: pressed)
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        content
+            .background {
+                ZStack {
+                    shape.fill(
+                        LinearGradient(
+                            colors: [style.fillTop, style.fillMid, style.fillBottom],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    shape.fill(
+                        RadialGradient(
+                            colors: [style.sheenColor, .clear],
+                            center: UnitPoint(x: 0.32, y: 0.12),
+                            startRadius: 0,
+                            endRadius: 240
+                        )
+                    )
+                    LinearGradient(
+                        colors: [.clear, style.bottomGlowColor],
+                        startPoint: UnitPoint(x: 0.5, y: 0.74),
+                        endPoint: .bottom
+                    )
+                    .clipShape(shape)
+                }
+                .shadow(
+                    color: style.shadowAmbientOpacity > 0.001
+                        ? Color.black.opacity(style.shadowAmbientOpacity)
+                        : .clear,
+                    radius: style.shadowAmbientOffsetY * 1.4,
+                    x: 0,
+                    y: style.shadowAmbientOffsetY
+                )
+                .shadow(
+                    color: style.shadowKeyOpacity > 0.001
+                        ? Color.black.opacity(style.shadowKeyOpacity)
+                        : .clear,
+                    radius: style.shadowKeyOffsetY * 1.2,
+                    x: 0,
+                    y: style.shadowKeyOffsetY
+                )
+            }
+            .overlay {
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [style.rimTopLeft, style.rimMid, style.rimBottomRight],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: style.rimWidth
+                )
+            }
+    }
+}
+
+/// High-opacity frosted obsidian sheet / popover backing preventing content bleed-through.
+struct ObsidianModalBackdropView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let g = colorScheme == .dark ? 1.0 : 0.0
+        let style = ObsidianGlassTokens.resolve(level: .modalSheet, darkMix: g)
+
+        ZStack {
+            Rectangle()
+                .fill(.regularMaterial)
+            LinearGradient(
+                colors: [style.fillTop, style.fillMid, style.fillBottom],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [style.sheenColor, .clear],
+                center: UnitPoint(x: 0.35, y: 0.08),
+                startRadius: 0,
+                endRadius: 320
+            )
+        }
+        .ignoresSafeArea()
+    }
+}
+
+extension View {
+    /// Applies BunkMath's monochrome Obsidian Liquid Glass material surface.
+    func obsidianGlass(
+        level: ObsidianGlassLevel = .card,
+        cornerRadius: CGFloat = 12,
+        pressed: Bool = false
+    ) -> some View {
+        modifier(ObsidianGlassModifier(level: level, cornerRadius: cornerRadius, pressed: pressed))
+    }
+
+    /// Applies an opaque/frosted Obsidian Liquid Glass backing to native sheets and popovers
+    /// so underlying content never bleeds through while retaining native detents and dismissal.
+    func obsidianSheetBacking() -> some View {
+        presentationBackground {
+            ObsidianModalBackdropView()
+        }
+    }
+}
+
 /// Atmospheric background matching Android `CosmicBackdrop`:
-/// true-black depth gradient + subtle monochrome starlight dust in Dark Mode;
-/// pure neutral `#F5F5F5` in Light Mode.
+/// true-black depth gradient + top-center obsidian ambient light + monochrome starlight dust
+/// in Dark Mode; pure neutral `#F5F5F5` in Light Mode.
 struct BunkMathBackdrop: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -216,20 +547,29 @@ struct BunkMathBackdrop: View {
                     endPoint: .bottom
                 )
 
+                // Subtle monochrome top-center ambient light (#0E1015 @ 35% -> #000000)
+                // matching Android CosmicBackdrop so floating glass chrome has gentle depth.
                 RadialGradient(
-                    colors: [Color.white.opacity(0.028), .clear],
-                    center: UnitPoint(x: 0.5, y: 0.16),
+                    colors: [Color(hex: 0x0E1015).opacity(0.35), .clear],
+                    center: UnitPoint(x: 0.5, y: 0.0),
                     startRadius: 0,
-                    endRadius: 340
+                    endRadius: 520
+                )
+
+                RadialGradient(
+                    colors: [Color.white.opacity(0.024), .clear],
+                    center: UnitPoint(x: 0.5, y: 0.18),
+                    startRadius: 0,
+                    endRadius: 360
                 )
 
                 Canvas { context, size in
-                    for index in 0..<32 {
+                    for index in 0..<36 {
                         let x = (Double(index) * 0.61803398875).truncatingRemainder(dividingBy: 1.0)
                         let y = ((Double(index) * 0.38196601125) + 0.07 * Double(index % 5))
                             .truncatingRemainder(dividingBy: 1.0)
                         let radius: CGFloat = index.isMultiple(of: 4) ? 1.15 : (index % 4 == 1 ? 0.9 : 0.65)
-                        let alpha = 0.045 + Double(index % 5) * 0.022
+                        let alpha = 0.045 + Double(index % 5) * 0.024
                         let rect = CGRect(
                             x: size.width * x - radius,
                             y: size.height * y - radius,
@@ -247,78 +587,30 @@ struct BunkMathBackdrop: View {
     }
 }
 
-/// Standard BunkMath card surface matching Android `StripeCard` (`12pt` radius + hairline border).
+/// Standard BunkMath card surface styled with Obsidian Liquid Glass (`12pt` radius + specular rim).
 struct BunkMathCard<Content: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
     var padding: CGFloat = 16
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
-
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(palette.cardBackground)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(palette.border, lineWidth: 1)
-            )
+            .obsidianGlass(level: .card, cornerRadius: 12)
     }
 }
 
-/// Hero panel matching Android `CosmicHeroPanel` (`20pt` radius + neutral top highlight).
+/// Hero panel matching Android `CosmicHeroPanel` (`20pt` radius, smoked obsidian liquid glass
+/// in Dark Mode and milky frosted light glass in Light Mode).
 struct BunkMathHeroPanel<Content: View>: View {
-    @Environment(\.colorScheme) private var colorScheme
     var padding: CGFloat = 20
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(
-                ZStack {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [palette.heroTop, palette.heroBottom],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    if palette.isDark {
-                        shape.fill(
-                            RadialGradient(
-                                colors: [Color.white.opacity(0.032), .clear],
-                                center: UnitPoint(x: 0.18, y: 0.22),
-                                startRadius: 0,
-                                endRadius: 260
-                            )
-                        )
-                    }
-                }
-            )
-            .overlay(
-                shape.strokeBorder(
-                    palette.isDark
-                        ? AnyShapeStyle(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.16), Color.white.opacity(0.08)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        : AnyShapeStyle(palette.heroBorder),
-                    lineWidth: 1
-                )
-            )
-            .shadow(color: palette.isDark ? .clear : Color.black.opacity(0.04), radius: 6, x: 0, y: 2)
+            .obsidianGlass(level: .card, cornerRadius: 20)
     }
 }
 

@@ -1,62 +1,72 @@
 <div align="center">
 
+<!-- App Icon Placeholder
+<img src="docs/assets/icon.png" alt="BunkMath" width="88" height="88" />
+-->
+
 # BunkMath
 
-**100% offline-first student attendance tracker for Android and iOS, sharing pure-Kotlin math and deterministic timetable parsing via Kotlin Multiplatform.**
+**Cross-platform college attendance tracker and safe-bunk calculator built with Kotlin Multiplatform, Jetpack Compose, and native SwiftUI.**
 
-[![Latest Release](https://img.shields.io/github/v/release/ksvxydv/BunkMath?style=for-the-badge&color=2E7D32&label=Download)](https://github.com/ksvxydv/BunkMath/releases/latest)
-[![Android](https://img.shields.io/badge/Android-8.0%2B-000000?style=for-the-badge&logo=android&logoColor=3DDC84)](https://github.com/ksvxydv/BunkMath/releases/latest)
-[![iOS](https://img.shields.io/badge/iOS-SwiftUI%20%2B%20WidgetKit-111215?style=for-the-badge&logo=apple&logoColor=white)](docs/IOS_ROADMAP.md)
-[![KMP](https://img.shields.io/badge/Shared-Kotlin%20Multiplatform-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/docs/multiplatform.html)
-[![Offline First](https://img.shields.io/badge/Core-100%25%20Offline%20%26%20Private-111215?style=for-the-badge)](https://github.com/ksvxydv/BunkMath)
+[![CI](https://github.com/ksvxydv/BunkMath/actions/workflows/ci.yml/badge.svg)](https://github.com/ksvxydv/BunkMath/actions/workflows/ci.yml)
+[![Kotlin Multiplatform](https://img.shields.io/badge/KMP-Kotlin%202.3.20-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org/docs/multiplatform.html)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-000000?style=flat-square&logo=android&logoColor=3DDC84)](https://github.com/ksvxydv/BunkMath/releases)
+[![iOS](https://img.shields.io/badge/iOS-18.0%2B%20%7C%20SwiftUI-111215?style=flat-square&logo=apple&logoColor=white)](iosApp/BunkMath)
 
-[**Latest Release**](https://github.com/ksvxydv/BunkMath/releases/latest) · [**All Releases**](https://github.com/ksvxydv/BunkMath/releases) · [**iOS Roadmap**](docs/IOS_ROADMAP.md)
+[Releases](https://github.com/ksvxydv/BunkMath/releases) · [Architecture](#architecture) · [Build & Run](#build--run) · [Config](#configuration)
 
 </div>
 
----
-
-## Overview
-
-BunkMath tracks attendance for lectures (`L`), tutorials (`T`), and practicals (`P`) with exact integer math, zero accounts, and zero telemetry. **BunkMath v2.0.0** expands to both platforms:
-
-- **Android** — Jetpack Compose (Material 3), Room (`JournalMode.TRUNCATE`), DataStore, Hilt, AlarmManager/WorkManager, and Jetpack Glance.
-- **iOS** — Native SwiftUI, SQLite3 (Room v1 table parity), Apple PDFKit + Vision OCR, `UNUserNotificationCenter`, and WidgetKit (`systemSmall` & `systemMedium`).
-- **Shared Core (`:shared`)** — Pure-Kotlin Multiplatform module powering attendance math, projections, simulations, leave planning, report formatting, and the deterministic timetable parser on both platforms with **zero external runtime dependencies**.
-
----
-
-## Architecture
-
-| Module | Stack | Responsibility |
-| --- | --- | --- |
-| `:shared` | Kotlin Multiplatform (`android`, `iosArm64`, `iosSimulatorArm64`) | Pure-Kotlin domain models, exact attendance/projection math, `EpochDayCalendar`, What-If Simulator, Leave Planner, report formatter, deterministic timetable parser, image grid detectors, and redacted diagnostic exporter. Exports static `BunkMathShared.xcframework`. Zero runtime dependencies. |
-| `app/` | Kotlin, Jetpack Compose, Room, Hilt, WorkManager, Glance | Android UI (Obsidian Dark & Monochrome Light), Room persistence, SAF JSON backup/restore, `PdfBox-Android` + ML Kit Document Scanner/OCR, Keystore-encrypted BYOK, class-end alarms/notifications, PDF/PNG renderer, and Glance home screen widget. |
-| `iosApp/` | SwiftUI, SQLite3, PDFKit, Vision, WidgetKit | Native iOS app & `BunkMathWidgetExtension` consuming `BunkMathShared.xcframework`. Zero third-party Swift packages. Mirrors Room v1 schema and v1 JSON backups, supports Keychain BYOK, interactive notifications (capped at iOS's 64 pending limit), and automatic App Group / container fallback for Simulator builds. |
-| `worker/` | Cloudflare Worker v2 (JavaScript, Vitest) | Optional, stateless AI Vision proxy (`schemaVersion = 2`) for user-triggered `transcribe-crops`, `repair-cells`, and `parse-timetable-image` requests with strict error taxonomy, rate limits, and a daily circuit breaker. |
+<!-- Screenshots Placeholder
+<p align="center">
+  <img src="docs/assets/today-dark.png" alt="Today view in Obsidian Dark" width="240" />
+  <img src="docs/assets/today-light.png" alt="Today view in Monochrome Light" width="240" />
+  <img src="docs/assets/scanner.png" alt="Timetable Scanner" width="240" />
+</p>
+-->
 
 ---
 
 ## Features
 
-- **Today & Bulk Catch-Up with Undo** — Daily schedule with one-tap **Present / Absent / Cancelled / Excused**, orbital summary ring, unmarked past-class catch-up sheet, extra class logging, whole-day cancellation, and atomic Undo.
-- **Subjects, Timetable & Lab Weightage** — `L`/`T`/`P` organization, mid-semester baselines, per-subject target overrides, priority pinning, global `1x / 2x` lab weightage with per-slot overrides (`1`/`2`/`3`), optional meeting links, and history-preserving timetable edits.
-- **What-If Simulator** — Hypothetical attendance scenarios using exact integer math before skipping or attending upcoming classes.
-- **Read-Only Leave Planner** — Multi-day leave impact preview across scheduled classes and holidays without mutating attendance records.
-- **Monochrome PDF & PNG Report Export** — Clean printable attendance summaries generated on-device from shared `AttendanceReportFormatter` output.
-- **Cross-Platform Backup & Restore (`schemaVersion = 1`)** — Interchangeable versioned JSON export/import across Android and iOS with strict validation, atomic replacement, and **Undo Last Restore** via a safety snapshot.
-- **2-Tier Timetable Scanner** —
-  1. **On-Device & Offline:** Digital PDFs parsed locally (`PdfBox-Android` on Android, `PDFKit` on iOS) with ruling-line grids, lunch-column detection, multi-page stitching, and legend parsing; photos/screenshots use on-device OCR (ML Kit on Android, Apple Vision on iOS) plus shared grid detection.
-  2. **Opt-In Cloud Repair / BYOK:** Optional, user-triggered AI Vision fallback for flagged cells/images through Cloudflare Worker v2 or your own Gemini API key.
-- **Class-End Reminder Actions** — Local notifications with inline **Present / Absent / Cancelled** actions (plus **Join Meeting** on Android).
-- **Home Screen Widgets** — Monochrome **Jetpack Glance** widget (Android) and **WidgetKit** extension (`systemSmall` / `systemMedium`, iOS) kept in sync on mutations, class ends, and midnight rollovers.
-- **Themes & Craft** — Obsidian Dark (`#000000`) and Monochrome Light (`#111215` ink), switchable (`System` / `Light` / `Dark`), with physics-driven motion and reduced-motion fallbacks on Android.
+- **Obsidian Liquid Glass UI** — Monochrome light/dark design system (`#000000` Obsidian Dark / `#111215` ink in Light Mode) driven by `EclipseThemeToggle`, with matching motion choreography across Android and iOS.
+- **Safe-Bunk Math & What-If Simulator** — Exact integer math across lectures (`L`), tutorials (`T`), and practicals (`P`), mid-semester baselines, per-subject target overrides, `1x` / `2x` lab weightage (plus per-slot overrides), and hypothetical scenario previews before skipping or attending.
+- **Leave Planner** — Read-only multi-day leave impact preview across scheduled classes and holidays without mutating attendance history.
+- **2-Tier AI Timetable Scanner** —
+  1. **On-device parsing:** Digital PDFs (`PdfBox-Android` / `PDFKit`) and image OCR (`ML Kit` / `Apple Vision`) with ruling-line/grid detection, lunch-column detection, multi-page stitching, and legend parsing.
+  2. **Optional AI repair / BYOK:** User-triggered Vision fallback for flagged cells or timetable images via the Cloudflare Worker v2 proxy (`transcribe-crops`, `repair-cells`, `parse-timetable-image`) or your own Gemini API key.
+- **Home Screen Widgets** — Monochrome **Jetpack Glance** widget (Android) and **WidgetKit** extension (`systemSmall` & `systemMedium`, iOS) synced on mutations, class ends, and day rollovers.
+- **Local Storage & Portable Backups** — Room (Android) and SQLite3 (iOS, Room v1 table parity) with interchangeable `schemaVersion = 1` JSON export/import, atomic restore, and pre-restore Undo.
+- **Class-End Notifications** — Local reminders with inline **Present / Absent / Cancelled** actions (plus **Join Meeting** on Android).
+- **Report Export** — Monochrome PDF and PNG summaries rendered from the shared `AttendanceReportFormatter`.
 
 ---
 
-## Build & Test
+## Architecture
 
-### 1. Shared KMP XCFramework (required before building iOS)
+```text
+BunkMath/
+├── shared/               # Kotlin Multiplatform domain core (BunkMathShared.xcframework)
+├── app/                  # Android app (Jetpack Compose, Material 3, Room, Hilt, Glance)
+├── iosApp/BunkMath/      # Native SwiftUI app, BunkMathWidget (WidgetKit), SharedWidget/
+├── worker/               # Cloudflare Worker v2 ("bunkmath-scanner", JS + Vitest)
+└── contract/             # JSON schemas for Worker v2 requests & responses
+```
+
+| Module | Stack | Responsibility |
+| --- | --- | --- |
+| `:shared` | Kotlin Multiplatform (`android`, `iosArm64`, `iosSimulatorArm64`) | Pure-Kotlin attendance math, projections, What-If Simulator, Leave Planner, report formatting, deterministic timetable parser, image grid detectors, and redacted scan diagnostics. Zero external runtime dependencies. |
+| `:app` | Kotlin, Jetpack Compose, Room, DataStore, Hilt, WorkManager, Glance, Vico | Android UI (`io.github.ksvxydv.bunkmath`, minSdk 26 / targetSdk 36), Room persistence, SAF JSON backup/restore, `PdfBox-Android` + ML Kit scanner/OCR, Keystore-encrypted BYOK, class-end alarms, PDF/PNG export, and Glance widget. |
+| `iosApp/BunkMath/` | SwiftUI, SQLite3, PDFKit, Vision, `UNUserNotificationCenter`, WidgetKit | Native iOS app (iOS 18.0+) and `BunkMathWidget` consuming static `BunkMathShared.xcframework`. Zero third-party Swift packages. Mirrors Room v1 schema and JSON backups, stores BYOK keys in Keychain, and falls back cleanly without App Group entitlements on Simulator. |
+| `worker/` | Cloudflare Worker v2 (JavaScript, Vitest) | Optional stateless AI Vision proxy (`bunkmath-scanner`, `schemaVersion = 2`) supporting `transcribe-crops`, `repair-cells`, and `parse-timetable-image` with rate limits and a daily circuit breaker. |
+
+---
+
+## Build & Run
+
+### Shared KMP XCFramework
+
+Build this before opening or testing the iOS project:
 
 ```bash
 ./gradlew :shared:assembleBunkMathSharedDebugXCFramework
@@ -64,25 +74,29 @@ BunkMath tracks attendance for lectures (`L`), tutorials (`T`), and practicals (
 
 Outputs `shared/build/XCFrameworks/debug/BunkMathShared.xcframework`.
 
-### 2. Android
+### Android
 
 ```bash
-./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+# Debug APK
+./gradlew :app:assembleDebug
+
+# Full CI verification suite
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease :app:verifyReleaseManifestNoDatatransport
 ```
 
-CI also runs `:app:bundleRelease` and `:app:verifyReleaseManifestNoDatatransport` to confirm Google Data Transport components stay stripped from the release manifest.
+`:app:verifyReleaseManifestNoDatatransport` enforces that transitive ML Kit Google Data Transport components remain stripped from the merged release manifest.
 
-### 3. iOS
+### iOS
 
-Open the Xcode project (no paid Apple Developer account or App Group entitlement required for Simulator builds):
+Open the Xcode project (no paid Apple Developer account or App Group entitlement required for Simulator):
 
 ```bash
 open iosApp/BunkMath/BunkMath.xcodeproj
 ```
 
-Select scheme **`BunkMath`** and an available iOS Simulator, then press **⌘R** to run or **⌘U** for unit tests.
+Select the **`BunkMath`** scheme and an iPhone Simulator, then press **⌘R** to run or **⌘U** to test.
 
-Run unit tests from the CLI (replace `<SIM_UDID>` with an available iPhone Simulator UDID from `xcrun simctl list devices available`):
+Run unit tests from the CLI (substitute `<SIM_UDID>` from `xcrun simctl list devices available`):
 
 ```bash
 xcodebuild \
@@ -93,30 +107,48 @@ xcodebuild \
   test -only-testing:BunkMathTests
 ```
 
-### 4. Cloudflare Worker v2
+### Cloudflare Worker
 
 ```bash
+# Run unit tests (Vitest)
 npm --prefix worker test
+
+# Deploy to Cloudflare Workers
+cd worker && npx wrangler deploy
 ```
 
 ---
 
-## Installation (Android)
+## Configuration
 
-1. Download the latest APK from the [Latest Release](https://github.com/ksvxydv/BunkMath/releases/latest) page (Android 8.0+).
-2. Open the `.apk` and allow **Install unknown apps** if prompted.
-3. *(Optional)* Set **App Info → Battery → Unrestricted** on aggressive battery-saving ROMs for reliable class-end reminders.
+All keys below are optional for local debug builds and tests. Never commit real credentials or keystores.
 
-For iOS Simulator and device builds, follow the Xcode instructions above or see [docs/IOS_ROADMAP.md](docs/IOS_ROADMAP.md).
+### Android
+
+- **Release signing** (`local.properties` or environment variables):
+  - `BUNKMATH_KEYSTORE_PATH`
+  - `BUNKMATH_KEYSTORE_PASSWORD`
+  - `BUNKMATH_KEY_ALIAS`
+  - `BUNKMATH_KEY_PASSWORD`
+- **Optional Worker app token** (Gradle property or environment variable):
+  - `bunkmath.appToken` (Gradle property) or `BUNKMATH_APP_TOKEN` (env var)
+
+### Cloudflare Worker (`worker/wrangler.toml`)
+
+Configure secrets via the Cloudflare Dashboard or `npx wrangler secret put <NAME>`:
+
+- `GEMINI_API_KEY` — required for Gemini requests handled by the Worker.
+- `APP_CLIENT_SECRET` — optional shared token check (`X-BunkMath-App-Token`).
+- `FALLBACK_API_KEY`, `FALLBACK_BASE_URL`, `FALLBACK_MODEL` — optional OpenAI-compatible fallback provider.
+
+### BYOK Gemini Key (In-App)
+
+Optional user-supplied Gemini API keys are stored encrypted in **Android Keystore (`AES/GCM/NoPadding`)** or **iOS Keychain**, sent only via the `x-goog-api-key` header, and excluded from JSON backups.
 
 ---
 
-## Privacy & Security Guarantees
+## Notes & Docs
 
-- **Offline-First Core:** All attendance records, subjects, timetables, baselines, holidays, and preferences live locally on-device (Room + DataStore on Android, SQLite3 on iOS). Core features never require network access.
-- **Zero Analytics or Telemetry:** No user accounts, no ads, and no analytics/crash-reporting SDKs. On Android, transitive ML Kit Google Data Transport (`transport-backend-cct`) components are stripped from the merged release manifest and enforced by `:app:verifyReleaseManifestNoDatatransport`.
-- **On-Device PDF Parsing:** Digital PDF timetables are parsed locally and never uploaded.
-- **Encrypted BYOK Key Storage:** Optional user-provided Gemini API keys are stored in **Android Keystore (`AES/GCM/NoPadding`)** on Android and **iOS Keychain** on iOS. BYOK keys are **never included in JSON backups** or URL query strings (sent via `x-goog-api-key` header only).
-- **Redacted Diagnostic Export:** Scanner diagnostics exported via `:shared`'s `ScanDiagnosticExporter` redact personal/sensitive values before sharing.
-- **Android Permissions:** App declares `INTERNET` (solely for opt-in cloud repair/BYOK), `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, and `RECEIVE_BOOT_COMPLETED`. Transitive library permissions: `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `FOREGROUND_SERVICE`, and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
-- **Backups:** Manual cross-platform `schemaVersion = 1` JSON export/import is fully user-controlled (Android also supports OS-managed Auto Backup excluding WorkManager state).
+- **Releases:** Prebuilt Android APKs will be published on [GitHub Releases](https://github.com/ksvxydv/BunkMath/releases).
+- **Android permissions:** `INTERNET` (used only for opt-in cloud repair/BYOK), `POST_NOTIFICATIONS`, `SCHEDULE_EXACT_ALARM`, and `RECEIVE_BOOT_COMPLETED`.
+- **More docs:** See [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md), [docs/IOS_ROADMAP.md](docs/IOS_ROADMAP.md), and [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md).

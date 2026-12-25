@@ -122,7 +122,8 @@ extension BunkMathStore {
             isOnTrack: summary.isOnTrack,
             targetPercent: Int(summary.targetPercent),
             nextClassEndEpochSeconds: nextClassEndEpochSeconds,
-            todayHolidayLabel: todayHoliday?.label
+            todayHolidayLabel: todayHoliday?.label,
+            themeMode: preferences.themeMode.appearanceMode.rawValue
         )
     }
 
