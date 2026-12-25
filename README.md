@@ -1,8 +1,6 @@
 <div align="center">
 
-<!-- App Icon Placeholder
-<img src="docs/assets/icon.png" alt="BunkMath" width="88" height="88" />
--->
+<img src="docs/assets/bunkmath-icon.svg" alt="BunkMath" width="104" height="104" />
 
 # BunkMath
 
