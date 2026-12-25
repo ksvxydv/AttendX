@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bunkmath.app/contract/worker-v2-request.schema.json",
+  "title": "BunkMath Worker v2 Request",
+  "description": "Strict request contract for BunkMath Worker v2. PDFs and 'detect' mode are explicitly forbidden; supported modes are 'transcribe-crops' (PNG/WebP cell crops), 'repair-cells' (text-only RED cell repair), and 'parse-timetable-image' (1-2 lossless PNG/WebP full timetable images).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "mode"],
+  "properties": {
+    "schemaVersion": {
+      "const": 2
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["transcribe-crops", "repair-cells", "parse-timetable-image"]
+    },
+    "crops": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cellRef", "mimeType", "base64Data"],
+        "properties": {
+          "cellRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "mimeType": {
+            "type": "string",
+            "enum": ["image/png", "image/webp"]
+          },
+          "base64Data": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 1500000,
+            "pattern": "^[A-Za-z0-9+/=\\r\\n]+$"
+          },
+          "dayOfWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d|24:00$"
+          },
+          "ocrHint": {
+            "type": "string",
+            "maxLength": 400
+          }
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["mimeType", "base64Data"],
+        "properties": {
+          "mimeType": {
+            "type": "string",
+            "enum": ["image/png", "image/webp"]
+          },
+          "base64Data": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 1500000,
+            "pattern": "^[A-Za-z0-9+/=\\r\\n]+$"
+          },
+          "pageHint": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["cellRef", "rawText"],
+        "properties": {
+          "cellRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "rawText": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 600
+          },
+          "dayOfWeek": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d|24:00$"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        }
+      }
+    },
+    "hint": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "vocabulary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subjects": {
+          "type": "array",
+          "maxItems": 80,
+          "items": { "type": "string", "maxLength": 120 }
+        },
+        "sections": {
+          "type": "array",
+          "maxItems": 40,
+          "items": { "type": "string", "maxLength": 40 }
+        },
+        "instructors": {
+          "type": "array",
+          "maxItems": 80,
+          "items": { "type": "string", "maxLength": 80 }
+        },
+        "rooms": {
+          "type": "array",
+          "maxItems": 80,
+          "items": { "type": "string", "maxLength": 40 }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "mode": { "const": "transcribe-crops" } }
+      },
+      "then": {
+        "required": ["crops"],
+        "not": { "anyOf": [{ "required": ["cells"] }, { "required": ["images"] }] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "mode": { "const": "repair-cells" } }
+      },
+      "then": {
+        "required": ["cells"],
+        "not": { "anyOf": [{ "required": ["crops"] }, { "required": ["images"] }] }
+      }
+    },
+    {
+      "if": {
+        "properties": { "mode": { "const": "parse-timetable-image" } }
+      },
+      "then": {
+        "required": ["images"],
+        "not": { "anyOf": [{ "required": ["crops"] }, { "required": ["cells"] }] }
+      }
+    }
+  ]
+}

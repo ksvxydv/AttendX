@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "quota",
+    "message": "Daily cloud repair limit reached — resets tomorrow. You can edit flagged cells manually or add your own API key in Settings.",
+    "quota": {
+      "scope": "day"
+    },
+    "retryAfterSec": 43200
+  },
+  "meta": {
+    "requestId": "req_quota_day_004",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "degraded": false,
+    "latencyMs": 42,
+    "schemaVersion": 2
+  }
+}

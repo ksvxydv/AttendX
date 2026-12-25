@@ -1,0 +1,19 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "quota",
+    "message": "Per-minute cloud repair limit reached. Please retry shortly.",
+    "quota": {
+      "scope": "minute"
+    },
+    "retryAfterSec": 35
+  },
+  "meta": {
+    "requestId": "req_quota_min_005",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "degraded": false,
+    "latencyMs": 39,
+    "schemaVersion": 2
+  }
+}

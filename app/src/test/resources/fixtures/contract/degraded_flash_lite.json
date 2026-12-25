@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "cellRef": "Tue/col3",
+        "rawText": "CSN13201(T) CSA C204",
+        "unparseable": false,
+        "note": "Repaired using fallback model; verify before importing.",
+        "slots": [
+          {
+            "subjectCode": "CSN13201",
+            "subjectName": "Discrete Structures",
+            "componentType": "TUTORIAL",
+            "dayOfWeek": 2,
+            "startTime": "11:00",
+            "endTime": "12:00",
+            "room": "C204",
+            "section": "CSA"
+          }
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "req_degraded_003",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "degraded": true,
+    "latencyMs": 224,
+    "cached": false,
+    "schemaVersion": 2
+  }
+}

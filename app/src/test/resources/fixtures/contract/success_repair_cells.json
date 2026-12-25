@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "cellRef": "Mon/col2",
+        "rawText": "CSN13400(L) CSA CSNB2, IND",
+        "unparseable": false,
+        "slots": [
+          {
+            "subjectCode": "CSN13400",
+            "subjectName": "Data Structures",
+            "componentType": "LECTURE",
+            "dayOfWeek": 1,
+            "startTime": "10:00",
+            "endTime": "11:00",
+            "room": "CSNB2",
+            "section": "CSA",
+            "instructor": "Dr. Indu Dohare"
+          }
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "req_repair_001",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "degraded": false,
+    "latencyMs": 148,
+    "cached": false,
+    "schemaVersion": 2
+  }
+}

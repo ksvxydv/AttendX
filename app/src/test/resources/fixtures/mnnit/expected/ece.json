@@ -1,0 +1,1147 @@
+{
+ "chart": "ECE 3rd Sem",
+ "pdf_pages": [
+  6
+ ],
+ "columns": [
+  {
+   "index": 1,
+   "kind": "SLOT",
+   "start": "08:00",
+   "end": "09:00",
+   "x0": 64.5,
+   "x1": 130.5,
+   "header_text": "08:00-09:00 Hrs."
+  },
+  {
+   "index": 2,
+   "kind": "SLOT",
+   "start": "09:00",
+   "end": "10:00",
+   "x0": 130.5,
+   "x1": 216.5,
+   "header_text": "09:00-10:00 Hrs."
+  },
+  {
+   "index": 3,
+   "kind": "SLOT",
+   "start": "10:00",
+   "end": "11:00",
+   "x0": 216.5,
+   "x1": 301.5,
+   "header_text": "10:00-11:00 Hrs."
+  },
+  {
+   "index": 4,
+   "kind": "SLOT",
+   "start": "11:00",
+   "end": "12:00",
+   "x0": 301.5,
+   "x1": 369.5,
+   "header_text": "11:00-12:00 Hrs."
+  },
+  {
+   "index": 5,
+   "kind": "LUNCH",
+   "start": "12:00",
+   "end": "13:00",
+   "x0": 369.5,
+   "x1": 409.5,
+   "header_text": "12:00- 13:00"
+  },
+  {
+   "index": 6,
+   "kind": "SLOT",
+   "start": "13:00",
+   "end": "14:00",
+   "x0": 409.5,
+   "x1": 495.5,
+   "header_text": "13:00-14:00 Hrs."
+  },
+  {
+   "index": 7,
+   "kind": "SLOT",
+   "start": "14:00",
+   "end": "15:00",
+   "x0": 495.5,
+   "x1": 580.5,
+   "header_text": "14:00 \u2013 15:00 Hrs."
+  },
+  {
+   "index": 8,
+   "kind": "SLOT",
+   "start": "15:00",
+   "end": "16:00",
+   "x0": 580.5,
+   "x1": 666.5,
+   "header_text": "15:00-16:00 Hrs."
+  },
+  {
+   "index": 9,
+   "kind": "SLOT",
+   "start": "16:00",
+   "end": "17:00",
+   "x0": 666.5,
+   "x1": 747.5,
+   "header_text": "16:00 -17:00Hrs"
+  },
+  {
+   "index": 10,
+   "kind": "SLOT",
+   "start": "17:00",
+   "end": "18:00",
+   "x0": 747.5,
+   "x1": 837.5,
+   "header_text": "18:00 -19:00 Hrs."
+  }
+ ],
+ "header_warnings": [
+  "HEADER_GAP col10: label 18:00 but positional 17:00 (header text '18:00 -19:00 Hrs.')"
+ ],
+ "faculty": {},
+ "legend": {
+  "ECN13101": {
+   "name": "Electromagnetic Theory",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "ECN13102": {
+   "name": "Signals and Systems",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "CSN13404": {
+   "name": "Data Structures and Operating Systems",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "EEN13401": {
+   "name": "Network and System",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "ECN13103": {
+   "name": "Microprocessor and its Applications",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "ECN13104": {
+   "name": "Solid State Devices and Circuits",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "HSN13602": {
+   "name": "Business Economics",
+   "hours": {
+    "L": 3
+   },
+   "instructor_by_section": {}
+  },
+  "EAN13700": {
+   "name": "Extra Activity",
+   "hours": {
+    "L": 2
+   },
+   "instructor_by_section": {}
+  }
+ },
+ "hours_invariant_mismatches": [],
+ "slots": [
+  {
+   "day": "mon",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": null,
+   "raw_tail": "ECA FEW1",
+   "cell_ref": "mon/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "mon/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": "HIN",
+   "raw_tail": "ECB FN1, HIN",
+   "cell_ref": "mon/col2",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "mon",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": null,
+   "raw_tail": "ECA FEW1",
+   "cell_ref": "mon/col2",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "mon/col3",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "GS8",
+   "instructor": null,
+   "raw_tail": "ECB GS8",
+   "cell_ref": "mon/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "GS7",
+   "instructor": null,
+   "raw_tail": "ECA GS7",
+   "cell_ref": "mon/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "CSN13404",
+   "type": "P",
+   "section": "ECB",
+   "batch": null,
+   "room": "CCSF Lab CSED",
+   "instructor": "HIN",
+   "raw_tail": "ECB CCSF Lab CSED HIN",
+   "cell_ref": "mon/col7",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "mon",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC1",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC1",
+   "cell_ref": "mon/col7",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC2",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC2",
+   "cell_ref": "mon/col7",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "CSN13404",
+   "type": "P",
+   "section": "ECB",
+   "batch": null,
+   "room": "CCSF Lab CSED",
+   "instructor": "HIN",
+   "raw_tail": "ECB CCSF Lab CSED HIN",
+   "cell_ref": "mon/col8",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "mon",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC1",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC1",
+   "cell_ref": "mon/col8",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC2",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC2",
+   "cell_ref": "mon/col8",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "mon",
+   "start": "16:00",
+   "end": "17:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": null,
+   "raw_tail": "ECA FEW1",
+   "cell_ref": "mon/col9",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "GS7",
+   "instructor": "HIN",
+   "raw_tail": "ECA GS7, HIN",
+   "cell_ref": "tue/col1",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "tue",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FC5",
+   "instructor": null,
+   "raw_tail": "ECB FC5",
+   "cell_ref": "tue/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "GS7",
+   "instructor": null,
+   "raw_tail": "ECA GS7",
+   "cell_ref": "tue/col2",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FC5",
+   "instructor": null,
+   "raw_tail": "ECB FC5",
+   "cell_ref": "tue/col2",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "GS7",
+   "instructor": null,
+   "raw_tail": "ECA GS7",
+   "cell_ref": "tue/col3",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "GS3",
+   "instructor": null,
+   "raw_tail": "ECB GS3",
+   "cell_ref": "tue/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": null,
+   "raw_tail": "ECA FEW1",
+   "cell_ref": "tue/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": "HIN",
+   "raw_tail": "ECB FEW1, HIN",
+   "cell_ref": "tue/col7",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "tue",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC2",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC2",
+   "cell_ref": "tue/col7",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC1",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC1",
+   "cell_ref": "tue/col7",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC2",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC2",
+   "cell_ref": "tue/col8",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "tue",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC1",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC1",
+   "cell_ref": "tue/col8",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "wed/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "CSN13404",
+   "type": "P",
+   "section": "ECA",
+   "batch": null,
+   "room": "CCSF Lab CSED",
+   "instructor": "HIN",
+   "raw_tail": "ECA CCSF Lab CSED, HIN",
+   "cell_ref": "wed/col2",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "wed",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC4",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC4",
+   "cell_ref": "wed/col2",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC3",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC3",
+   "cell_ref": "wed/col2",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "CSN13404",
+   "type": "P",
+   "section": "ECA",
+   "batch": null,
+   "room": "CCSF Lab CSED",
+   "instructor": "HIN",
+   "raw_tail": "ECA CCSF Lab CSED, HIN",
+   "cell_ref": "wed/col3",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "wed",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC4",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC4",
+   "cell_ref": "wed/col3",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC3",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC3",
+   "cell_ref": "wed/col3",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "11:00",
+   "end": "12:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "SEW10",
+   "instructor": null,
+   "raw_tail": "ECASEW10",
+   "cell_ref": "wed/col4",
+   "flags": [
+    "FUSED_TOKEN:ECASEW10"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "wed",
+   "start": "11:00",
+   "end": "12:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "GS6",
+   "instructor": null,
+   "raw_tail": "ECB GS6",
+   "cell_ref": "wed/col4",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FC5",
+   "instructor": null,
+   "raw_tail": "ECB FC5",
+   "cell_ref": "wed/col7",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "SEW1",
+   "instructor": null,
+   "raw_tail": "ECA SEW1",
+   "cell_ref": "wed/col7",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "SEW1",
+   "instructor": "HIN",
+   "raw_tail": "ECA SEW1, HIN",
+   "cell_ref": "wed/col8",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "wed",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FC5",
+   "instructor": null,
+   "raw_tail": "ECB FC5",
+   "cell_ref": "wed/col8",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "16:00",
+   "end": "17:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "SEW1",
+   "instructor": null,
+   "raw_tail": "ECA SEW1",
+   "cell_ref": "wed/col9",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "wed",
+   "start": "16:00",
+   "end": "17:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FC5",
+   "instructor": null,
+   "raw_tail": "ECB FC5",
+   "cell_ref": "wed/col9",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "thu/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FEW1",
+   "instructor": null,
+   "raw_tail": "ECA FEW1",
+   "cell_ref": "thu/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC3",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC3",
+   "cell_ref": "thu/col2",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC4",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC4",
+   "cell_ref": "thu/col2",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13103",
+   "type": "P",
+   "section": null,
+   "batch": "EC3",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC3",
+   "cell_ref": "thu/col3",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13104",
+   "type": "P",
+   "section": null,
+   "batch": "EC4",
+   "room": null,
+   "instructor": null,
+   "raw_tail": "EC4",
+   "cell_ref": "thu/col3",
+   "flags": [
+    "BATCH_LAB_NO_SECTION"
+   ],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "11:00",
+   "end": "12:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "thu/col4",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "ECN13101",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "thu/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "thu/col7",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "thu/col8",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "thu",
+   "start": "16:00",
+   "end": "17:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "thu/col9",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13102",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "SEW10",
+   "instructor": null,
+   "raw_tail": "ECB SEW10",
+   "cell_ref": "fri/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "08:00",
+   "end": "09:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "fri/col1",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": "HIN",
+   "raw_tail": "ECA FN1, HIN",
+   "cell_ref": "fri/col2",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "fri",
+   "start": "09:00",
+   "end": "10:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "SEW10",
+   "instructor": null,
+   "raw_tail": "ECB SEW10",
+   "cell_ref": "fri/col2",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "10:00",
+   "end": "11:00",
+   "course": "ECN13103",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "fri/col3",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "11:00",
+   "end": "12:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "fri/col4",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "13:00",
+   "end": "14:00",
+   "course": "ECN13104",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECB FN1",
+   "cell_ref": "fri/col6",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "14:00",
+   "end": "15:00",
+   "course": "CSN13404",
+   "type": "L",
+   "section": "ECB",
+   "batch": null,
+   "room": "FN1",
+   "instructor": "HIN",
+   "raw_tail": "ECB FN1, HIN",
+   "cell_ref": "fri/col7",
+   "flags": [
+    "INSTRUCTOR_INFERRED_NO_LEGEND_KEY:HIN"
+   ],
+   "confidence": "AMBER"
+  },
+  {
+   "day": "fri",
+   "start": "15:00",
+   "end": "16:00",
+   "course": "HSN13602",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "fri/col8",
+   "flags": [],
+   "confidence": "GREEN"
+  },
+  {
+   "day": "fri",
+   "start": "16:00",
+   "end": "17:00",
+   "course": "EEN13401",
+   "type": "L",
+   "section": "ECA",
+   "batch": null,
+   "room": "FN1",
+   "instructor": null,
+   "raw_tail": "ECA FN1",
+   "cell_ref": "fri/col9",
+   "flags": [],
+   "confidence": "GREEN"
+  }
+ ]
+}

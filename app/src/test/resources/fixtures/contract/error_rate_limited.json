@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "rate_limited",
+    "message": "Too many repair requests from this device or network.",
+    "retryAfterSec": 60
+  },
+  "meta": {
+    "requestId": "req_rl_007",
+    "provider": "worker",
+    "model": "none",
+    "degraded": false,
+    "latencyMs": 4,
+    "schemaVersion": 2
+  }
+}

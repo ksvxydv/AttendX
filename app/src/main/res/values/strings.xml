@@ -1,0 +1,24 @@
+<resources>
+    <string name="app_name">BunkMath</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_subjects">Subjects</string>
+    <string name="nav_timetable">Timetable</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_analytics">Analytics</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_showcase">Motion &amp; Craft Lab</string>
+    <string name="action_back">Back</string>
+    <string name="nav_add_subject">Add Subject</string>
+    <string name="nav_edit_subject">Edit Subject</string>
+    <string name="nav_scan_timetable">Scan Timetable</string>
+    <string name="action_scan_timetable">Scan Timetable</string>
+    <string name="action_switch_semester">Switch Semester</string>
+    <string name="notification_channel_class_end_name">Class-End Reminders</string>
+    <string name="notification_channel_class_end_description">Reminders after a scheduled class ends with quick attendance actions.</string>
+    <string name="widget_name">BunkMath Summary</string>
+    <string name="widget_description">Shows your overall attendance percentage and today\'s remaining classes.</string>
+    <string name="widget_refresh">Refresh widget</string>
+    <string name="widget_open_today">Open Today →</string>
+    <string name="widget_summary_title">Summary</string>
+    <string name="widget_loading">Loading attendance…</string>
+</resources>

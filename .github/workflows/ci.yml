@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+      - run: npm ci && npm test
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease :app:bundleRelease :app:verifyReleaseManifestNoDatatransport
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Select newest Xcode and print diagnostics
+        run: |
+          LATEST_XCODE="$(python3 -c '
+          import glob, os, plistlib, re
+          candidates = []
+          seen = set()
+          for app in glob.glob("/Applications/Xcode*.app"):
+              real = os.path.realpath(app)
+              if real in seen or not os.path.isdir(os.path.join(real, "Contents/Developer")):
+                  continue
+              seen.add(real)
+              plist_path = os.path.join(real, "Contents/version.plist")
+              if not os.path.exists(plist_path):
+                  plist_path = os.path.join(real, "Contents/Info.plist")
+              with open(plist_path, "rb") as f:
+                  ver_str = str(plistlib.load(f).get("CFBundleShortVersionString", "0"))
+              ver = tuple(int(x) for x in re.findall(r"\d+", ver_str))
+              is_stable = 0 if any(tag in os.path.basename(real).lower() for tag in ("beta", "rc")) else 1
+              candidates.append((ver, is_stable, real))
+          if candidates:
+              candidates.sort()
+              print(candidates[-1][2])
+          ')"
+          if [ -n "$LATEST_XCODE" ]; then
+            echo "Selecting $LATEST_XCODE"
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun simctl list runtimes
+      - name: Build shared KMP XCFramework
+        run: ./gradlew :shared:assembleBunkMathSharedDebugXCFramework
+      - name: Select available iPhone Simulator
+        run: |
+          SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          data = json.load(sys.stdin)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              ver = tuple(int(x) for x in re.findall(r"\d+", runtime))
+              for dev in devices:
+                  if dev.get("isAvailable") and "iPhone" in dev.get("name", ""):
+                      candidates.append((ver, dev.get("name", ""), runtime, dev["udid"]))
+          if not candidates:
+              sys.exit("No available iPhone Simulator found")
+          candidates.sort()
+          ver, name, runtime, udid = candidates[-1]
+          print(f"Selected simulator: {name} ({runtime}) [{udid}]", file=sys.stderr)
+          print(udid)
+          ')"
+          echo "SIM_UDID=$SIM_UDID" >> "$GITHUB_ENV"
+      - name: Run iOS unit tests (BunkMathTests)
+        run: |
+          xcodebuild \
+            -project iosApp/BunkMath/BunkMath.xcodeproj \
+            -scheme BunkMath \
+            -destination "platform=iOS Simulator,id=$SIM_UDID" \
+            CODE_SIGNING_ALLOWED=NO \
+            test -only-testing:BunkMathTests

@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bunkmath.app/contract/worker-v2-response.schema.json",
+  "title": "BunkMath Worker v2 Response Envelope",
+  "description": "Strict envelope contract for BunkMath Worker v2 responses.",
+  "oneOf": [
+    { "$ref": "#/$defs/successEnvelope" },
+    { "$ref": "#/$defs/errorEnvelope" }
+  ],
+  "$defs": {
+    "meta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestId", "provider", "model", "degraded", "latencyMs", "schemaVersion"],
+      "properties": {
+        "requestId": { "type": "string", "minLength": 1 },
+        "provider": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "degraded": { "type": "boolean" },
+        "latencyMs": { "type": "integer", "minimum": 0 },
+        "cached": { "type": "boolean" },
+        "schemaVersion": { "const": 2 }
+      }
+    },
+    "repairedCellResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cellRef", "rawText", "slots"],
+      "properties": {
+        "cellRef": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "rawText": { "type": "string", "maxLength": 600 },
+        "unparseable": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 240 },
+        "slots": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["subjectName", "componentType"],
+            "properties": {
+              "subjectCode": { "type": "string", "maxLength": 40 },
+              "subjectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "componentType": { "type": "string", "enum": ["LECTURE", "LAB", "TUTORIAL", "OTHER"] },
+              "dayOfWeek": { "type": "integer", "minimum": 1, "maximum": 7 },
+              "startTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$" },
+              "endTime": { "type": "string", "pattern": "^([01]\\d|2[0-3]):[0-5]\\d|24:00$" },
+              "room": { "type": "string", "maxLength": 60 },
+              "section": { "type": "string", "maxLength": 40 },
+              "batch": { "type": "string", "maxLength": 40 },
+              "instructor": { "type": "string", "maxLength": 80 }
+            }
+          }
+        }
+      }
+    },
+    "parsedTimetableData": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "columns", "subjects", "faculty", "slots"],
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "columns": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["startMinutes", "endMinutes", "isLunch"],
+            "properties": {
+              "startMinutes": { "type": "integer", "minimum": 0, "maximum": 1439 },
+              "endMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+              "isLunch": { "type": "boolean" }
+            }
+          }
+        },
+        "subjects": {
+          "type": "array",
+          "maxItems": 60,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name"],
+            "properties": {
+              "code": { "type": "string", "maxLength": 40 },
+              "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "shortName": { "type": "string", "maxLength": 40 }
+            }
+          }
+        },
+        "faculty": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "fullName"],
+            "properties": {
+              "key": { "type": "string", "minLength": 1, "maxLength": 24 },
+              "fullName": { "type": "string", "minLength": 1, "maxLength": 120 }
+            }
+          }
+        },
+        "slots": {
+          "type": "array",
+          "maxItems": 120,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["dayOfWeek", "startMinutes", "endMinutes", "subjectName", "componentType", "rawText", "confidenceHint"],
+            "properties": {
+              "dayOfWeek": { "type": "integer", "minimum": 1, "maximum": 7 },
+              "startMinutes": { "type": "integer", "minimum": 0, "maximum": 1439 },
+              "endMinutes": { "type": "integer", "minimum": 1, "maximum": 1440 },
+              "subjectName": { "type": "string", "minLength": 1, "maxLength": 120 },
+              "subjectCode": { "type": "string", "maxLength": 40 },
+              "componentType": { "type": "string", "enum": ["LECTURE", "LAB", "TUTORIAL", "OTHER"] },
+              "room": { "type": "string", "maxLength": 80 },
+              "instructor": { "type": "string", "maxLength": 120 },
+              "batch": { "type": "string", "maxLength": 40 },
+              "rawText": { "type": "string", "maxLength": 600 },
+              "confidenceHint": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] }
+            }
+          }
+        }
+      }
+    },
+    "successEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "data", "meta"],
+      "properties": {
+        "ok": { "const": true },
+        "data": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["results"],
+              "properties": {
+                "results": {
+                  "type": "array",
+                  "maxItems": 40,
+                  "items": { "$ref": "#/$defs/repairedCellResult" }
+                }
+              }
+            },
+            { "$ref": "#/$defs/parsedTimetableData" }
+          ]
+        },
+        "meta": { "$ref": "#/$defs/meta" }
+      }
+    },
+    "errorEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ok", "error", "meta"],
+      "properties": {
+        "ok": { "const": false },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "message"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["quota", "busy", "invalid", "upstream", "rate_limited", "unauthorized"]
+            },
+            "message": { "type": "string", "minLength": 1 },
+            "quota": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["scope"],
+              "properties": {
+                "scope": {
+                  "type": "string",
+                  "enum": ["minute", "day", "unknown"]
+                }
+              }
+            },
+            "retryAfterSec": {
+              "type": ["integer", "null"],
+              "minimum": 1
+            }
+          }
+        },
+        "meta": { "$ref": "#/$defs/meta" }
+      }
+    }
+  }
+}

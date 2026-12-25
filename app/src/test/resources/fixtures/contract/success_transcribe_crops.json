@@ -1,0 +1,34 @@
+{
+  "ok": true,
+  "data": {
+    "results": [
+      {
+        "cellRef": "Wed/col4",
+        "rawText": "ECN13102(P) ECE SW10, RT",
+        "unparseable": false,
+        "slots": [
+          {
+            "subjectCode": "ECN13102",
+            "subjectName": "Digital Electronics Lab",
+            "componentType": "LAB",
+            "dayOfWeek": 3,
+            "startTime": "14:00",
+            "endTime": "16:00",
+            "room": "SW10",
+            "section": "ECE",
+            "instructor": "RT"
+          }
+        ]
+      }
+    ]
+  },
+  "meta": {
+    "requestId": "req_crop_002",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "degraded": false,
+    "latencyMs": 312,
+    "cached": true,
+    "schemaVersion": 2
+  }
+}

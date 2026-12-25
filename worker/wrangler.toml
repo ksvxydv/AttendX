@@ -1,0 +1,34 @@
+name = "bunkmath-scanner"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+preview_urls = false
+
+[vars]
+GEMINI_PRIMARY_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+CACHE_TTL_SECONDS = "86400"
+# Rate-limit and daily circuit-breaker counters are best-effort because Workers KV is not atomic.
+RATE_LIMIT_IP_PER_MIN = "20"
+RATE_LIMIT_INSTALL_PER_MIN = "12"
+DAILY_CIRCUIT_BREAKER_LIMIT = "1500"
+# Derived from largest image fixture (page_6_200dpi_jpeg60.png: 626,289 B raw -> 835,052 B base64
+# + ~1,000 B JSON envelope = 836,052 B) * 1.5 = 1,254,078 B, rounded up to 1,260,000 B.
+MAX_BODY_BYTES = "1260000"
+
+# Configure in Cloudflare Dashboard / Wrangler secrets (never commit keys):
+# - GEMINI_API_KEY
+# - APP_CLIENT_SECRET (optional; do NOT enable on the production Worker until an app build
+#   sending X-BunkMath-App-Token is released. Because the token ships inside the APK, it is
+#   an abuse speed bump, not authentication.)
+# - FALLBACK_API_KEY (optional OpenAI-compatible secondary provider)
+# - FALLBACK_BASE_URL (optional, e.g. https://openrouter.ai/api/v1)
+# - FALLBACK_MODEL (optional, e.g. meta-llama/llama-3.2-11b-vision-instruct:free)
+
+# Caching & Rate Limiting setup:
+# Workers KV (optional caching + best-effort fallback counters). Free-tier KV has per-key/sec
+# and daily write limits; kv.put failures degrade gracefully to per-isolate memory counters.
+# Uncomment and replace with your namespace ID after `wrangler kv namespace create BUNKMATH_CACHE`:
+# [[kv_namespaces]]
+# binding = "BUNKMATH_CACHE"
+# id = "YOUR_KV_NAMESPACE_ID"

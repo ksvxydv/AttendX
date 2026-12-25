@@ -1,0 +1,83 @@
+{
+  "description": "Verified source-PDF defects and formatting quirks in mnnit_odd_2026_27.pdf. Used by FixtureIntegrityTest and Phase 4+ parser evaluation to distinguish real source typos from parser bugs.",
+  "hours_mismatches": [
+    {
+      "chart": "cse_def",
+      "section": "CSD",
+      "course": "CSN13250",
+      "type": "L",
+      "cell_ref": "mon/col2",
+      "counted_hours": 1,
+      "legend_hours": 2,
+      "reason": "Source PDF prints CSN13501(L) in mon/col2 for CSD instead of CSN13250(L); confirmed PDF typo causing counted 1h vs legend 2h.",
+      "expected_confidence": "AMBER"
+    }
+  ],
+  "header_defects": [
+    {
+      "chart": "ece",
+      "column": "col10",
+      "printed_header": "18:00 -19:00 Hrs.",
+      "resolved_time": "17:00-18:00",
+      "reason": "Confirmed PDF header typo on Page 6 col10: prints '18:00 -19:00 Hrs.' at the positional 17:00-18:00 slot immediately after 16:00-17:00."
+    }
+  ],
+  "formatting_quirks": [
+    {
+      "chart": "cse_def",
+      "token": "CSEGS6",
+      "kind": "FUSED_TOKEN",
+      "detail": "Section token CSE fused with room GS6 without whitespace separator.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "ece",
+      "token": "ECASEW10",
+      "kind": "FUSED_TOKEN",
+      "detail": "Section token ECA fused with room SEW10 without whitespace separator.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "cse_def",
+      "token": "CSF CSNB2.",
+      "kind": "PUNCTUATION_TAIL",
+      "detail": "Trailing period after room token CSNB2.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "cse_def",
+      "token": "CSN13400(L))",
+      "kind": "EXTRA_CLOSE_PAREN",
+      "detail": "Duplicate closing parenthesis after component type (L).",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "cse_abc",
+      "token": "RAMA",
+      "kind": "FUZZY_INSTRUCTOR",
+      "detail": "Cell prints instructor initials 'RAMA' where the legend key is 'RAM'.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "ee",
+      "token": "RT",
+      "kind": "MISSING_LEGEND_KEY",
+      "detail": "Instructor initials 'RT' appear in cell text without a corresponding faculty key entry in the EE legend.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "ece",
+      "token": "HIN",
+      "kind": "MISSING_LEGEND_KEY",
+      "detail": "Instructor initials 'HIN' appear in cell text without a corresponding faculty key entry in the ECE legend.",
+      "expected_confidence": "AMBER"
+    },
+    {
+      "chart": "ee",
+      "token": "AMN13250 (Elective1(L) FN1",
+      "kind": "STRAY_OPEN_PAREN",
+      "detail": "Page 5 thu/col3 (10:00-11:00) prints a stray unclosed '(' before 'Elective1(L)'. Caused the Python prototype regex to miss this real lecture slot.",
+      "expected_confidence": "AMBER"
+    }
+  ]
+}

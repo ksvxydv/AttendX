@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "invalid",
+    "message": "PDF payloads are not accepted. Only PNG/WebP crops or text-only cells are supported.",
+    "retryAfterSec": null
+  },
+  "meta": {
+    "requestId": "req_inv_008",
+    "provider": "worker",
+    "model": "none",
+    "degraded": false,
+    "latencyMs": 2,
+    "schemaVersion": 2
+  }
+}

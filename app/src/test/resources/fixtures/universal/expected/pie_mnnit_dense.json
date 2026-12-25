@@ -1,0 +1,52 @@
+{
+  "fixture": "pie_mnnit_dense.jpg",
+  "title": "Production and Industrial Engineering 3rd Semester",
+  "lunchStart": "13:00",
+  "lunchEnd": "14:00",
+  "expectedSubjectCount": 7,
+  "expectedMergedSlotCount": 22,
+  "expectedLectureCount": 17,
+  "expectedLabCount": 5,
+  "excludedNonAcademic": ["EAA-B"],
+  "faculty": {
+    "AD": "Dr. Anurag Deepak",
+    "AKD": "Prof. A. K. Dubey",
+    "ShS": "Dr. Shantanu Srivastava",
+    "BN": "Dr. Binayaka Nahak",
+    "PKA": "Dr. Praveen Kumar Agarwal",
+    "KRS": "Dr. Kamal Raj Sharma"
+  },
+  "legendHours": {
+    "AMN13101": { "L": 3, "P": 2 },
+    "PIN13101": { "L": 3, "P": 2 },
+    "AMN13106": { "L": 3 },
+    "EEN13200": { "L": 2, "P": 2 },
+    "PIN13102": { "L": 3, "P": 2 },
+    "PIN13103": { "L": 3 },
+    "PIN13301": { "P": 2 }
+  },
+  "slots": [
+    { "day": 1, "start": "10:00", "end": "11:00", "code": "PIN13101", "subject": "Industrial Engineering", "type": "L", "room": "FEW1", "instructor": "Prof. A. K. Dubey" },
+    { "day": 1, "start": "11:00", "end": "13:00", "code": "EEN13200", "subject": "Basic Electrical and Electronics", "type": "P" },
+    { "day": 1, "start": "14:00", "end": "15:00", "code": "EEN13200", "subject": "Basic Electrical and Electronics", "type": "L", "room": "LH2" },
+    { "day": 2, "start": "09:00", "end": "11:00", "code": "PIN13301", "subject": "Fluid and Thermal Engineering Lab", "type": "P", "batch": "P1", "instructor": "Dr. Kamal Raj Sharma" },
+    { "day": 2, "start": "11:00", "end": "12:00", "code": "PIN13101", "subject": "Industrial Engineering", "type": "L", "room": "FEW1", "instructor": "Prof. A. K. Dubey" },
+    { "day": 2, "start": "12:00", "end": "13:00", "code": "PIN13103", "subject": "Operation Research", "type": "L", "room": "LH2", "instructor": "Dr. Anurag Deepak" },
+    { "day": 2, "start": "15:00", "end": "16:00", "code": "AMN13106", "subject": "Kinematics and Dynamics of Machines", "type": "L", "room": "FE18" },
+    { "day": 2, "start": "16:00", "end": "17:00", "code": "PIN13102", "subject": "Instrumentation and Process Control", "type": "L", "room": "FE18", "instructor": "Dr. Shantanu Srivastava" },
+    { "day": 2, "start": "17:00", "end": "18:00", "code": "AMN13101", "subject": "Mechanics of Materials", "type": "L", "room": "FE18" },
+    { "day": 3, "start": "15:00", "end": "16:00", "code": "EEN13200", "subject": "Basic Electrical and Electronics", "type": "L", "room": "FE18" },
+    { "day": 3, "start": "16:00", "end": "17:00", "code": "PIN13102", "subject": "Instrumentation and Process Control", "type": "L", "room": "FE18", "instructor": "Dr. Shantanu Srivastava" },
+    { "day": 3, "start": "17:00", "end": "18:00", "code": "PIN13101", "subject": "Industrial Engineering", "type": "L", "room": "FE18", "instructor": "Prof. A. K. Dubey" },
+    { "day": 4, "start": "09:00", "end": "10:00", "code": "PIN13103", "subject": "Operation Research", "type": "L", "room": "SEW10", "instructor": "Dr. Anurag Deepak" },
+    { "day": 4, "start": "10:00", "end": "11:00", "code": "AMN13106", "subject": "Kinematics and Dynamics of Machines", "type": "L", "room": "SEW10" },
+    { "day": 4, "start": "11:00", "end": "13:00", "code": "AMN13101", "subject": "Mechanics of Materials", "type": "P", "batch": "P1" },
+    { "day": 4, "start": "14:00", "end": "16:00", "code": "PIN13102", "subject": "Instrumentation and Process Control", "type": "P", "batch": "P1", "instructor": "Dr. Praveen Kumar Agarwal" },
+    { "day": 4, "start": "16:00", "end": "17:00", "code": "PIN13102", "subject": "Instrumentation and Process Control", "type": "L", "room": "FN3", "instructor": "Dr. Shantanu Srivastava" },
+    { "day": 4, "start": "17:00", "end": "18:00", "code": "AMN13101", "subject": "Mechanics of Materials", "type": "L", "room": "FN3" },
+    { "day": 5, "start": "11:00", "end": "12:00", "code": "AMN13106", "subject": "Kinematics and Dynamics of Machines", "type": "L", "room": "FN4" },
+    { "day": 5, "start": "12:00", "end": "13:00", "code": "PIN13103", "subject": "Operation Research", "type": "L", "room": "FN4", "instructor": "Dr. Anurag Deepak" },
+    { "day": 5, "start": "14:00", "end": "16:00", "code": "PIN13101", "subject": "Industrial Engineering", "type": "P", "batch": "P1", "instructor": "Dr. Binayaka Nahak" },
+    { "day": 5, "start": "16:00", "end": "17:00", "code": "AMN13101", "subject": "Mechanics of Materials", "type": "L", "room": "FN3" }
+  ]
+}

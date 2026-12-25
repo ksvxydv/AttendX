@@ -1,0 +1,16 @@
+{
+  "ok": false,
+  "error": {
+    "kind": "busy",
+    "message": "Cloud repair service is temporarily busy.",
+    "retryAfterSec": 15
+  },
+  "meta": {
+    "requestId": "req_busy_006",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "degraded": true,
+    "latencyMs": 508,
+    "schemaVersion": 2
+  }
+}
