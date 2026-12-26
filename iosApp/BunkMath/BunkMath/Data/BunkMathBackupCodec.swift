@@ -539,9 +539,10 @@ nonisolated enum BunkMathBackupCodec {
                 )
             }
             try requireNonNegativeTimestamp(dto.updatedAt, label: "baseline (\(dto.subjectId), \(component.rawValue))")
-            guard dto.attendedUnits >= 0, dto.totalUnits >= dto.attendedUnits else {
+            guard dto.attendedUnits >= 0, dto.totalUnits >= dto.attendedUnits,
+                  Int32(exactly: dto.totalUnits) != nil else {
                 throw BackupValidationError.invalidValue(
-                    "Invalid baseline (\(dto.subjectId), \(component.rawValue)): attended=\(dto.attendedUnits), total=\(dto.totalUnits)"
+                    "Invalid baseline (\(dto.subjectId), \(component.rawValue)): expected 0 <= attendedUnits <= totalUnits <= \(Int32.max)"
                 )
             }
             baselines.append(
@@ -576,8 +577,8 @@ nonisolated enum BunkMathBackupCodec {
                 )
             }
             try requireNonNegativeTimestamp(dto.updatedAt, label: "timetableSlot \(dto.id)")
-            guard dto.units >= 1 else {
-                throw BackupValidationError.invalidValue("Invalid timetableSlot \(dto.id): units must be >= 1")
+            guard dto.units >= 1, Int32(exactly: dto.units) != nil else {
+                throw BackupValidationError.invalidValue("Invalid timetableSlot \(dto.id): units must be in 1...\(Int32.max)")
             }
             guard (1...7).contains(dto.dayOfWeek) else {
                 throw BackupValidationError.invalidValue("Invalid timetableSlot \(dto.id): dayOfWeek must be in 1..7")
@@ -656,9 +657,9 @@ nonisolated enum BunkMathBackupCodec {
                 )
             }
             try requireNonNegativeTimestamp(dto.updatedAt, label: "attendanceRecord \(dto.id)")
-            guard dto.unitsSnapshot >= 1 else {
+            guard dto.unitsSnapshot >= 1, Int32(exactly: dto.unitsSnapshot) != nil else {
                 throw BackupValidationError.invalidValue(
-                    "Invalid attendanceRecord \(dto.id): unitsSnapshot must be >= 1"
+                    "Invalid attendanceRecord \(dto.id): unitsSnapshot must be in 1...\(Int32.max)"
                 )
             }
             records.append(

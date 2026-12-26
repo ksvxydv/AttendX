@@ -41,7 +41,15 @@ struct ContentView: View {
 
         ZStack {
             Group {
-                if store.activeSemester == nil {
+                if store.requiresBackupRecovery {
+                    ContentUnavailableView {
+                        Label("Backup Recovery Needed", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text("Saved attendance data contains unsupported unit counts. In Settings, undo the last restore if available or import a valid backup.")
+                    } actions: {
+                        Button("Open Settings") { showSettings = true }
+                    }
+                } else if store.activeSemester == nil {
                     OnboardingView(themeManager: themeManager)
                 } else {
                     TabView(selection: $selectedTab) {
@@ -71,12 +79,12 @@ struct ContentView: View {
                         }
                     }
                     .tint(palette.accentChrome)
-                    .sheet(isPresented: $showSettings) {
-                        SettingsView(themeManager: themeManager)
-                            .environmentObject(store)
-                            .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
-                    }
                 }
+            }
+            .sheet(isPresented: $showSettings) {
+                SettingsView(themeManager: themeManager)
+                    .environmentObject(store)
+                    .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
             }
 
             EclipseVignetteOverlay(totality: palette.totality)
