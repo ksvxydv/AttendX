@@ -41,6 +41,9 @@ guard let doc = PDFDocument(url: pdfURL) else {
 let ciContext = CIContext(options: [.workingColorSpace: CGColorSpaceCreateDeviceRGB()])
 let graySpace = CGColorSpaceCreateDeviceGray()
 let rgbSpace = CGColorSpaceCreateDeviceRGB()
+let maxRenderEdge = 4096
+// Cap each RGBA bitmap at 32 MiB; the derived fixtures can need additional buffers.
+let maxRenderPixels = 8 * 1024 * 1024
 
 func writePNG(_ image: CGImage, to url: URL) throws {
     // Convert to 8-bit grayscale PNG to keep test fixtures lean and faithful to luma pipeline.
@@ -74,8 +77,20 @@ func renderPage(_ pageIndexZeroBased: Int, dpi: CGFloat) -> CGImage? {
     guard let page = doc.page(at: pageIndexZeroBased) else { return nil }
     let mediaBox = page.bounds(for: .mediaBox)
     let scale = dpi / 72.0
-    let w = Int((mediaBox.width * scale).rounded())
-    let h = Int((mediaBox.height * scale).rounded())
+    let width = (mediaBox.width * scale).rounded()
+    let height = (mediaBox.height * scale).rounded()
+    guard width.isFinite, height.isFinite,
+          width >= 1, height >= 1,
+          width <= CGFloat(maxRenderEdge), height <= CGFloat(maxRenderEdge) else {
+        fputs("Page \(pageIndexZeroBased + 1) at \(dpi) dpi has invalid or oversized bitmap dimensions (\(width) × \(height); maximum edge \(maxRenderEdge) pixels).\n", stderr)
+        exit(1)
+    }
+    let w = Int(width)
+    let h = Int(height)
+    guard w <= maxRenderPixels / h else {
+        fputs("Page \(pageIndexZeroBased + 1) at \(dpi) dpi exceeds the \(maxRenderPixels) pixel limit (\(w) × \(h)).\n", stderr)
+        exit(1)
+    }
     guard let ctx = CGContext(
         data: nil,
         width: w,
