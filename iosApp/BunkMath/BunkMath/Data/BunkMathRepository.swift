@@ -5,6 +5,7 @@ import Foundation
 /// Validation errors thrown by `BunkMathRepository` for invalid domain mutations.
 nonisolated enum BunkMathRepositoryError: Error, LocalizedError, Equatable {
     case invalidUnits(Int)
+    case storedUnitsOutOfRange
     case invalidTargetPercent(Int)
     case invalidDateRange(start: Int64, end: Int64)
     case invalidDayOfWeek(Int)
@@ -16,7 +17,9 @@ nonisolated enum BunkMathRepositoryError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .invalidUnits(let units):
-            "units must be >= 1, got \(units)"
+            "Units must be in 1...\(Int32.max), got \(units)"
+        case .storedUnitsOutOfRange:
+            "Saved attendance data contains unsupported unit counts. Undo the last restore or import a valid backup."
         case .invalidTargetPercent(let target):
             "targetPercent must be in 1..100, got \(target)"
         case .invalidDateRange(let start, let end):
@@ -28,7 +31,7 @@ nonisolated enum BunkMathRepositoryError: Error, LocalizedError, Equatable {
         case .invalidEffectiveRange(let from, let to):
             "effectiveToEpochDay (\(to)) must be >= effectiveFromEpochDay - 1 (\(from - 1))"
         case .invalidBaseline(let attended, let total):
-            "Baseline totalUnits (\(total)) must be >= attendedUnits (\(attended)) and attendedUnits >= 0"
+            "Baseline totalUnits (\(total)) must be >= attendedUnits (\(attended)) and both must be in 0...\(Int32.max)"
         case .blankField(let field):
             "\(field) cannot be blank"
         }
@@ -157,7 +160,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 ORDER BY sb.subjectId ASC, sb.componentType ASC
                 """,
                 bindings: [.text(semesterId)],
-                mapper: Self.mapBaseline
+                mapper: { try Self.mapBaseline($0) }
             )
         }
     }
@@ -180,7 +183,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 LIMIT 1
                 """,
                 bindings: [.text(slotId)],
-                mapper: Self.mapSlot
+                mapper: { try Self.mapSlot($0) }
             )
         }
     }
@@ -200,7 +203,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 ORDER BY ar.dateEpochDay DESC, ar.updatedAt DESC
                 """,
                 bindings: [.text(semesterId)],
-                mapper: Self.mapRecord
+                mapper: { try Self.mapRecord($0) }
             )
         }
     }
@@ -215,7 +218,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 ORDER BY dateEpochDay DESC, updatedAt DESC
                 """,
                 bindings: [.text(subjectId)],
-                mapper: Self.mapRecord
+                mapper: { try Self.mapRecord($0) }
             )
         }
     }
@@ -230,7 +233,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 ORDER BY updatedAt ASC
                 """,
                 bindings: [.integer(dateEpochDay)],
-                mapper: Self.mapRecord
+                mapper: { try Self.mapRecord($0) }
             )
         }
     }
@@ -297,7 +300,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
                 ORDER BY ar.updatedAt ASC
                 """,
                 bindings: [.integer(dateEpochDay), .text(semesterId)],
-                mapper: Self.mapRecord
+                mapper: { try Self.mapRecord($0) }
             )
 
             return dayRecords.filter { record in
@@ -409,7 +412,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
         note: String? = nil,
         recordId: String? = nil
     ) throws -> IOSAttendanceRecord {
-        guard unitsSnapshot >= 1 else {
+        guard unitsSnapshot >= 1, Int32(exactly: unitsSnapshot) != nil else {
             throw BunkMathRepositoryError.invalidUnits(unitsSnapshot)
         }
         let now = clock.nowMillis()
@@ -850,7 +853,8 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
     }
 
     private static func validateBaseline(_ baseline: IOSSubjectBaseline) throws {
-        if baseline.attendedUnits < 0 || baseline.totalUnits < baseline.attendedUnits {
+        if baseline.attendedUnits < 0 || baseline.totalUnits < baseline.attendedUnits ||
+            Int32(exactly: baseline.totalUnits) == nil {
             throw BunkMathRepositoryError.invalidBaseline(
                 attended: baseline.attendedUnits,
                 total: baseline.totalUnits
@@ -859,7 +863,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
     }
 
     private static func validateSlot(_ slot: IOSTimetableSlot) throws {
-        if slot.units < 1 {
+        if slot.units < 1 || Int32(exactly: slot.units) == nil {
             throw BunkMathRepositoryError.invalidUnits(slot.units)
         }
         if !(1...7).contains(slot.dayOfWeek) {
@@ -913,25 +917,25 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
         )
     }
 
-    static func fetchAllBaselines(_ conn: SQLiteConnection) throws -> [IOSSubjectBaseline] {
+    static func fetchAllBaselines(_ conn: SQLiteConnection, forBackup: Bool = false) throws -> [IOSSubjectBaseline] {
         try conn.query(
             """
             SELECT subjectId, componentType, attendedUnits, totalUnits, updatedAt
             FROM subject_baselines
             ORDER BY subjectId ASC, componentType ASC
             """,
-            mapper: mapBaseline
+            mapper: { try mapBaseline($0, forBackup: forBackup) }
         )
     }
 
-    static func fetchAllSlots(_ conn: SQLiteConnection) throws -> [IOSTimetableSlot] {
+    static func fetchAllSlots(_ conn: SQLiteConnection, forBackup: Bool = false) throws -> [IOSTimetableSlot] {
         try conn.query(
             """
             SELECT id, subjectId, componentType, units, dayOfWeek, startTimeMinutes, endTimeMinutes, roomNumber, effectiveFromEpochDay, effectiveToEpochDay, updatedAt
             FROM timetable_slots
             ORDER BY subjectId ASC, dayOfWeek ASC, startTimeMinutes ASC
             """,
-            mapper: mapSlot
+            mapper: { try mapSlot($0, forBackup: forBackup) }
         )
     }
 
@@ -945,18 +949,18 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
             ORDER BY ts.dayOfWeek ASC, ts.startTimeMinutes ASC
             """,
             bindings: [.text(semesterId)],
-            mapper: mapSlot
+            mapper: { try mapSlot($0) }
         )
     }
 
-    static func fetchAllRecords(_ conn: SQLiteConnection) throws -> [IOSAttendanceRecord] {
+    static func fetchAllRecords(_ conn: SQLiteConnection, forBackup: Bool = false) throws -> [IOSAttendanceRecord] {
         try conn.query(
             """
             SELECT id, subjectId, componentType, slotId, dateEpochDay, status, unitsSnapshot, note, updatedAt
             FROM attendance_records
             ORDER BY dateEpochDay DESC, updatedAt DESC
             """,
-            mapper: mapRecord
+            mapper: { try mapRecord($0, forBackup: forBackup) }
         )
     }
 
@@ -993,7 +997,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
             LIMIT 1
             """,
             bindings: [.text(slotId), .integer(dateEpochDay)],
-            mapper: mapRecord
+            mapper: { try mapRecord($0) }
         )
     }
 
@@ -1006,7 +1010,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
             LIMIT 1
             """,
             bindings: [.text(id)],
-            mapper: mapRecord
+            mapper: { try mapRecord($0) }
         )
     }
 
@@ -1214,7 +1218,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
         )
     }
 
-    private static func mapBaseline(_ row: SQLiteRow) throws -> IOSSubjectBaseline {
+    private static func mapBaseline(_ row: SQLiteRow, forBackup: Bool = false) throws -> IOSSubjectBaseline {
         let componentRaw = try row.text(at: 1)
         guard let component = IOSComponentType(rawValue: componentRaw) else {
             throw BackupValidationError.invalidValue("Invalid componentType '\(componentRaw)' in database.")
@@ -1222,13 +1226,13 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
         return IOSSubjectBaseline(
             subjectId: try row.text(at: 0),
             componentType: component,
-            attendedUnits: row.int(at: 2),
-            totalUnits: row.int(at: 3),
+            attendedUnits: try readUnits(row, at: 2, forBackup: forBackup),
+            totalUnits: try readUnits(row, at: 3, forBackup: forBackup),
             updatedAt: row.int64(at: 4)
         )
     }
 
-    private static func mapSlot(_ row: SQLiteRow) throws -> IOSTimetableSlot {
+    private static func mapSlot(_ row: SQLiteRow, forBackup: Bool = false) throws -> IOSTimetableSlot {
         let componentRaw = try row.text(at: 2)
         guard let component = IOSComponentType(rawValue: componentRaw) else {
             throw BackupValidationError.invalidValue("Invalid componentType '\(componentRaw)' in database.")
@@ -1237,7 +1241,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
             id: try row.text(at: 0),
             subjectId: try row.text(at: 1),
             componentType: component,
-            units: row.int(at: 3),
+            units: try readUnits(row, at: 3, forBackup: forBackup),
             dayOfWeek: row.int(at: 4),
             startTimeMinutes: row.int(at: 5),
             endTimeMinutes: row.int(at: 6),
@@ -1248,7 +1252,7 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
         )
     }
 
-    private static func mapRecord(_ row: SQLiteRow) throws -> IOSAttendanceRecord {
+    private static func mapRecord(_ row: SQLiteRow, forBackup: Bool = false) throws -> IOSAttendanceRecord {
         let componentRaw = try row.text(at: 2)
         guard let component = IOSComponentType(rawValue: componentRaw) else {
             throw BackupValidationError.invalidValue("Invalid componentType '\(componentRaw)' in database.")
@@ -1264,10 +1268,19 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
             slotId: row.optionalText(at: 3),
             dateEpochDay: row.int64(at: 4),
             status: status,
-            unitsSnapshot: row.int(at: 6),
+            unitsSnapshot: try readUnits(row, at: 6, forBackup: forBackup),
             note: row.optionalText(at: 7),
             updatedAt: row.int64(at: 8)
         )
+    }
+
+    // Preserve raw values in safety snapshots so legacy invalid rows do not block a restore.
+    private static func readUnits(_ row: SQLiteRow, at index: Int32, forBackup: Bool) throws -> Int {
+        let units = row.int(at: index)
+        guard forBackup || Int32(exactly: units) != nil else {
+            throw BunkMathRepositoryError.storedUnitsOutOfRange
+        }
+        return units
     }
 
     private static func mapHoliday(_ row: SQLiteRow) throws -> IOSHoliday {
@@ -1303,6 +1316,7 @@ final class BunkMathStore: ObservableObject {
     @Published private(set) var holidays: [IOSHoliday] = []
     @Published private(set) var preferences: IOSPreferences = .default
     @Published private(set) var lastError: String?
+    @Published private(set) var requiresBackupRecovery = false
     /// Invoked after semester, timetable, holiday, or backup changes in production builds only.
     var onScheduleDidChange: (() -> Void)?
     private let refreshCounter = RefreshGenerationCounter()
@@ -1355,8 +1369,10 @@ final class BunkMathStore: ObservableObject {
             }
             preferences = preferencesStore.currentPreferences()
             lastError = nil
+            requiresBackupRecovery = false
             syncWidgetSnapshot()
         } catch {
+            requiresBackupRecovery = (error as? BunkMathRepositoryError) == .storedUnitsOutOfRange
             lastError = error.localizedDescription
         }
     }

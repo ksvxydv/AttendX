@@ -242,6 +242,66 @@ final class BunkMathBackupCodecTests: XCTestCase {
         XCTAssertEqual(prefsStore.defaultLabWeight, 2)
     }
 
+    func testRestoreRejectsOutOfRangeUnitsBeforeChangingState() throws {
+        try seedCurrentState()
+        let originalPreferences = prefsStore.snapshot()
+        let overLimit = String(Int64(Int32.max) + 1)
+        let invalidBackups = [
+            androidFixtureJSON.replacingOccurrences(of: #""totalUnits": 15"#, with: #""totalUnits": \#(overLimit)"#),
+            androidFixtureJSON
+                .replacingOccurrences(of: #""attendedUnits": 12"#, with: #""attendedUnits": \#(overLimit)"#)
+                .replacingOccurrences(of: #""totalUnits": 15"#, with: #""totalUnits": \#(overLimit)"#),
+            androidFixtureJSON.replacingOccurrences(of: #""units": 2"#, with: #""units": \#(overLimit)"#),
+            androidFixtureJSON.replacingOccurrences(of: #""unitsSnapshot": 2"#, with: #""unitsSnapshot": \#(overLimit)"#),
+        ]
+        for backup in invalidBackups {
+            XCTAssertThrowsError(try manager.inspectJson(backup))
+            XCTAssertThrowsError(try manager.importJson(backup))
+            XCTAssertEqual(try repo.getActiveSemester()?.id, "sem-ios-current")
+            XCTAssertEqual(prefsStore.snapshot(), originalPreferences)
+            XCTAssertFalse(manager.hasSafetyBackup())
+        }
+    }
+
+    func testDecodeAcceptsInt32MaximumUnits() throws {
+        let limit = Int32.max
+        let backup = androidFixtureJSON
+            .replacingOccurrences(of: #""attendedUnits": 12"#, with: #""attendedUnits": \#(limit)"#)
+            .replacingOccurrences(of: #""totalUnits": 15"#, with: #""totalUnits": \#(limit)"#)
+            .replacingOccurrences(of: #""units": 2"#, with: #""units": \#(limit)"#)
+            .replacingOccurrences(of: #""unitsSnapshot": 2"#, with: #""unitsSnapshot": \#(limit)"#)
+        let validated = try BunkMathBackupCodec.decodeAndValidate(backup)
+        XCTAssertEqual(validated.baselines.first?.attendedUnits, Int(limit))
+        XCTAssertEqual(validated.baselines.first?.totalUnits, Int(limit))
+        XCTAssertEqual(validated.timetableSlots.first?.units, Int(limit))
+        XCTAssertEqual(validated.attendanceRecords.first?.unitsSnapshot, Int(limit))
+    }
+
+    @MainActor
+    func testStoreCanRestoreOverLegacyOutOfRangeRows() throws {
+        try manager.importJson(androidFixtureJSON)
+        let overLimit = SQLiteValue.integer(Int64(Int32.max) + 1)
+        try db.inTransaction { conn in
+            try conn.execute("UPDATE subject_baselines SET totalUnits = ?", bindings: [overLimit])
+            try conn.execute("UPDATE timetable_slots SET units = ?", bindings: [overLimit])
+            try conn.execute("UPDATE attendance_records SET unitsSnapshot = ?", bindings: [overLimit])
+        }
+
+        let store = BunkMathStore(repository: repo, preferencesStore: prefsStore, backupManager: manager)
+        XCTAssertTrue(store.requiresBackupRecovery)
+        XCTAssertThrowsError(try repo.getAllBaselines())
+        XCTAssertThrowsError(try repo.getAllSlots())
+        XCTAssertThrowsError(try repo.getAllRecords())
+
+        try store.importBackupJson(androidFixtureJSON)
+
+        XCTAssertFalse(store.requiresBackupRecovery)
+        XCTAssertEqual(store.baselines.first?.totalUnits, 15)
+        XCTAssertEqual(store.activeSlots.first?.units, 2)
+        XCTAssertEqual(store.records.count, 2)
+        XCTAssertTrue(manager.hasSafetyBackup())
+    }
+
     func testDecodeWithLeadingUTF8BOMSucceeds() throws {
         let withBOM = "\u{FEFF}" + androidFixtureJSON
         let validated = try BunkMathBackupCodec.decodeAndValidate(withBOM)

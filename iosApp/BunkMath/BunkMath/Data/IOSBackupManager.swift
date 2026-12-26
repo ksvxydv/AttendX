@@ -117,9 +117,9 @@ nonisolated final class IOSBackupManager {
         let payload = try database.inTransaction { conn -> BunkMathBackupPayload in
             let semesters = try BunkMathRepository.fetchAllSemesters(conn)
             let subjects = try BunkMathRepository.fetchAllSubjects(conn)
-            let baselines = try BunkMathRepository.fetchAllBaselines(conn)
-            let slots = try BunkMathRepository.fetchAllSlots(conn)
-            let records = try BunkMathRepository.fetchAllRecords(conn)
+            let baselines = try BunkMathRepository.fetchAllBaselines(conn, forBackup: true)
+            let slots = try BunkMathRepository.fetchAllSlots(conn, forBackup: true)
+            let records = try BunkMathRepository.fetchAllRecords(conn, forBackup: true)
             let holidays = try BunkMathRepository.fetchAllHolidays(conn)
 
             return BunkMathBackupPayload(
