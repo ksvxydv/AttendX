@@ -27,7 +27,7 @@
 
 ## Download & Install
 
-### Android (2 minutes — No PC needed)
+### Android (No PC needed)
 
 1. Open the **[Latest Release page](https://github.com/ksvxydv/BunkMath/releases/latest)** on your phone.
 2. Scroll down to **Assets** and tap **`BunkMath-v1.0.0.apk`** to download it. *(If your browser says "File might be harmful," tap **Download anyway** — Android shows this for every app downloaded outside the Play Store.)*
@@ -35,7 +35,7 @@
 4. If asked, tap **Settings** → turn on **Allow from this source**, then go back and tap **Install**.
 5. *(If Google Play Protect pops up)* Tap **More details** → **Install anyway** (BunkMath is 100% open-source and runs offline).
 
-### iPhone (5 minutes — Requires a Windows PC or Mac, Free)
+### iPhone (Requires a Windows PC or Mac, Free)
 
 *BunkMath is completely free and not on the App Store yet, so you install it once from a computer using a free tool called **Sideloadly**.*
 
