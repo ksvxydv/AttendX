@@ -5,6 +5,7 @@ import SwiftUI
 /// Mirrors Android `SquashSwitch` and respects `accessibilityReduceMotion`.
 struct SquashSwitch: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Binding var isOn: Bool
@@ -19,7 +20,7 @@ struct SquashSwitch: View {
     private let trackPadding: CGFloat = 4
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let activeTrack = palette.isDark ? palette.status.presentAccent : palette.textPrimary
         let inactiveTrack = palette.isDark ? Color(hex: 0x262830) : Color(hex: 0xD5D8DF)
         let trackColor: Color = {

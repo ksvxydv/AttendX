@@ -4,6 +4,7 @@ import SwiftUI
 /// Mirrors Android `ExpandableSearchPill`, respecting `accessibilityReduceMotion`.
 struct ExpandableSearchPill: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Binding var query: String
@@ -14,9 +15,9 @@ struct ExpandableSearchPill: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let focusStroke: Color = isExpanded
-            ? (palette.isDark ? Color(hex: 0x38BDF8).opacity(0.45) : palette.textPrimary.opacity(0.45))
+            ? palette.textPrimary.opacity(0.45)
             : palette.border
 
         HStack(spacing: isExpanded ? 8 : 0) {

@@ -75,12 +75,12 @@ nonisolated final class IOSPreferencesStore: BackupPreferencesStoring {
     var themeMode: IOSThemeMode {
         get {
             guard let raw = defaults.string(forKey: Keys.appearanceMode) else {
-                return .dark
+                return .system
             }
             if let appearance = AppearanceMode(rawValue: raw) {
                 return IOSThemeMode(appearanceMode: appearance)
             }
-            return IOSThemeMode(rawValue: raw.uppercased()) ?? .dark
+            return IOSThemeMode(rawValue: raw.uppercased()) ?? .system
         }
         set {
             defaults.set(newValue.appearanceMode.rawValue, forKey: Keys.appearanceMode)
@@ -123,7 +123,7 @@ nonisolated final class IOSPreferencesStore: BackupPreferencesStoring {
     func restore(_ preferences: BackupPreferences) throws {
         remindersEnabled = preferences.remindersEnabled
         exactAlarmEnabled = preferences.exactAlarmEnabled
-        themeMode = IOSThemeMode(rawValue: preferences.themeMode.uppercased()) ?? .dark
+        themeMode = IOSThemeMode(rawValue: preferences.themeMode.uppercased()) ?? .system
         favoriteSubjectIds = Set(preferences.favoriteSubjectIds)
         defaultLabWeight = Self.sanitizeDefaultLabUnits(preferences.defaultLabUnits)
     }

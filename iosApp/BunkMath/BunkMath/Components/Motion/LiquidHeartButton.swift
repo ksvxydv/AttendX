@@ -5,6 +5,7 @@ import SwiftUI
 /// Mirrors Android `LiquidHeartButton` and respects `accessibilityReduceMotion`.
 struct LiquidHeartButton: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let isLiked: Bool
@@ -19,7 +20,7 @@ struct LiquidHeartButton: View {
     @State private var hasAppeared = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let outlineColor = isLiked ? liquidColor : palette.textMuted
         let label = accessibilityLabelText ?? (isLiked ? "Remove from priority subjects" : "Pin as priority subject")
 

@@ -4,6 +4,7 @@ import SwiftUI
 /// Mirrors Android `GlidingSegmentedControl`, honoring `@Environment(\.accessibilityReduceMotion)`.
 struct GlidingSegmentedControl<T: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var pillNamespace
 
@@ -15,7 +16,7 @@ struct GlidingSegmentedControl<T: Hashable>: View {
     let label: (T) -> String
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let containerBackground = palette.isDark ? palette.subtleSurface : Color(hex: 0xF2F2F4)
         let pillBackground = palette.isDark ? palette.textPrimary : Color.white
         let activeTextColor = palette.isDark ? Color(hex: 0x09090B) : palette.textPrimary

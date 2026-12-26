@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var store: BunkMathStore
     @ObservedObject var themeManager: ThemeManager
 
@@ -14,6 +15,9 @@ struct SettingsView: View {
     @State private var pendingImportSummary: BackupSummary?
     @State private var showImportConfirm = false
     @State private var showUndoRestoreConfirm = false
+    @State private var pendingFollowUpAlert: (title: String, message: String)?
+    @State private var didConfirmImport = false
+    @State private var didConfirmUndoRestore = false
     @State private var showNewSemesterSheet = false
     @State private var editingSemester: IOSSemester?
     @State private var isExportingBackup = false
@@ -31,7 +35,7 @@ struct SettingsView: View {
     @State private var showAlert = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.interpolated(progress: themeManager.visualProgress)
         let targetBinding = Binding<Int>(
             get: { store.activeSemester?.defaultTargetPercent ?? store.preferences.targetPercent },
             set: { store.updateDefaultTargetPercent($0) }
@@ -48,7 +52,7 @@ struct SettingsView: View {
                             VStack(alignment: .leading, spacing: 14) {
                                 HStack(spacing: 10) {
                                     EclipseCelestialGlyph(
-                                        darkMix: colorScheme == .dark ? 1.0 : 0.0,
+                                        darkMix: EclipseToggleMath.themeMix(themeManager.visualProgress),
                                         size: 24
                                     )
                                     VStack(alignment: .leading, spacing: 2) {
@@ -63,6 +67,10 @@ struct SettingsView: View {
 
                                 EclipseAppearanceControl(
                                     mode: $themeManager.mode,
+                                    resolvedSystemColorScheme: themeManager.systemColorScheme,
+                                    onProgressChange: { progress in
+                                        themeManager.visualProgress = progress
+                                    },
                                     onCommit: { newMode in
                                         store.updateAppearanceMode(newMode)
                                     }
@@ -376,7 +384,7 @@ struct SettingsView: View {
                         }
 
                         // Footer
-                        Text("BunkMath iOS · v1.3.0 · 100% Offline Core")
+                        Text("BunkMath iOS · v\(Self.appVersion) · 100% Offline Core")
                             .font(.caption)
                             .foregroundStyle(palette.textMuted)
                             .frame(maxWidth: .infinity, alignment: .center)
@@ -386,9 +394,12 @@ struct SettingsView: View {
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
+
+                EclipseVignetteOverlay(totality: palette.totality)
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -400,7 +411,7 @@ struct SettingsView: View {
                 isPresented: $showExportSheet,
                 document: exportDocument,
                 contentType: .json,
-                defaultFilename: "bunkmath-backup-\(BunkMathDate.todayEpochDay()).json"
+                defaultFilename: "bunkmath-backup-\(Self.formattedBackupDate()).json"
             ) { result in
                 if case .failure(let error) = result {
                     presentAlert(title: "Export Failed", message: error.localizedDescription)
@@ -413,28 +424,53 @@ struct SettingsView: View {
             ) { result in
                 handleImportSelection(result)
             }
-            .sheet(isPresented: $showImportConfirm) {
+            .sheet(isPresented: $showImportConfirm, onDismiss: {
+                if !didConfirmImport {
+                    pendingImportJson = nil
+                    pendingImportSummary = nil
+                }
+                didConfirmImport = false
+                flushPendingAlert()
+            }) {
                 if let summary = pendingImportSummary {
                     SettingsHoldConfirmSheet(
                         title: "Restore Backup?",
                         message: "Replace current data with \(summary.semesterCount) semester(s), \(summary.subjectCount) subject(s), \(summary.timetableSlotCount) slot(s), and \(summary.attendanceRecordCount) record(s)? A safety snapshot will be saved first.",
                         confirmTitle: "Hold to Restore Backup",
-                        onConfirm: { confirmImport() },
+                        onConfirm: {
+                            didConfirmImport = true
+                            confirmImport(deferAlert: true)
+                        },
                         onCancel: {
+                            didConfirmImport = false
                             pendingImportJson = nil
                             pendingImportSummary = nil
                         }
                     )
                 }
             }
-            .sheet(isPresented: $showUndoRestoreConfirm) {
+            .sheet(isPresented: $showUndoRestoreConfirm, onDismiss: {
+                didConfirmUndoRestore = false
+                flushPendingAlert()
+            }) {
                 SettingsHoldConfirmSheet(
                     title: "Undo Last Restore?",
                     message: "This reverts your database and preferences back to the safety snapshot captured before the last import.",
                     confirmTitle: "Hold to Revert Restore",
-                    onConfirm: { performUndoLastRestore() },
+                    onConfirm: {
+                        didConfirmUndoRestore = true
+                        performUndoLastRestore(deferAlert: true)
+                    },
                     onCancel: {}
                 )
+            }
+            .onAppear {
+                syncNotificationPermissionStatus()
+            }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    syncNotificationPermissionStatus()
+                }
             }
             .alert(alertTitle, isPresented: $showAlert) {
                 Button("OK", role: .cancel) {}
@@ -450,7 +486,8 @@ struct SettingsView: View {
                     .environmentObject(store)
             }
         }
-        .preferredColorScheme(themeManager.preferredColorScheme)
+        .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
+        .preferredColorScheme(themeManager.effectiveColorScheme)
     }
 
     private func prepareBackupExport() {
@@ -495,47 +532,106 @@ struct SettingsView: View {
         }
     }
 
-    private func confirmImport() {
+    private func confirmImport(deferAlert: Bool = false) {
         guard let raw = pendingImportJson else { return }
         pendingImportJson = nil
         pendingImportSummary = nil
         do {
             let summary = try store.importBackupJson(raw)
             themeManager.mode = store.preferences.themeMode.appearanceMode
+            let title: String
+            let message: String
             if let warning = summary.preferencesRestoreWarning {
-                presentAlert(
-                    title: "Restored with Warning",
-                    message: "Attendance data was restored successfully, but preferences could not be applied: \(warning)"
-                )
+                title = "Restored with Warning"
+                message = "Attendance data was restored successfully, but preferences could not be applied: \(warning)"
             } else {
-                presentAlert(
-                    title: "Backup Restored",
-                    message: "Restored \(summary.subjectCount) subject(s) and \(summary.attendanceRecordCount) record(s)."
-                )
+                title = "Backup Restored"
+                message = "Restored \(summary.subjectCount) subject(s) and \(summary.attendanceRecordCount) record(s)."
+            }
+            if deferAlert {
+                pendingFollowUpAlert = (title, message)
+            } else {
+                presentAlert(title: title, message: message)
             }
         } catch {
-            presentAlert(title: "Restore Failed", message: error.localizedDescription)
+            if deferAlert {
+                pendingFollowUpAlert = ("Restore Failed", error.localizedDescription)
+            } else {
+                presentAlert(title: "Restore Failed", message: error.localizedDescription)
+            }
         }
     }
 
-    private func performUndoLastRestore() {
+    private func performUndoLastRestore(deferAlert: Bool = false) {
         do {
             let summary = try store.undoLastRestore()
             themeManager.mode = store.preferences.themeMode.appearanceMode
+            let title: String
+            let message: String
             if let warning = summary.preferencesRestoreWarning {
-                presentAlert(
-                    title: "Reverted with Warning",
-                    message: "Data reverted, but preferences warning occurred: \(warning)"
-                )
+                title = "Reverted with Warning"
+                message = "Data reverted, but preferences warning occurred: \(warning)"
             } else {
-                presentAlert(
-                    title: "Restore Undone",
-                    message: "Reverted back to your pre-restore snapshot."
-                )
+                title = "Restore Undone"
+                message = "Reverted back to your pre-restore snapshot."
+            }
+            if deferAlert {
+                pendingFollowUpAlert = (title, message)
+            } else {
+                presentAlert(title: title, message: message)
             }
         } catch {
-            presentAlert(title: "Undo Failed", message: error.localizedDescription)
+            if deferAlert {
+                pendingFollowUpAlert = ("Undo Failed", error.localizedDescription)
+            } else {
+                presentAlert(title: "Undo Failed", message: error.localizedDescription)
+            }
         }
+    }
+
+    private func flushPendingAlert() {
+        if let pending = pendingFollowUpAlert {
+            pendingFollowUpAlert = nil
+            presentAlert(title: pending.title, message: pending.message)
+        }
+    }
+
+    private func syncNotificationPermissionStatus() {
+        Task { @MainActor in
+            let status = await IOSNotificationManager.shared.authorizationStatus()
+            switch status {
+            case .denied:
+                if store.preferences.remindersEnabled {
+                    store.setRemindersEnabled(false)
+                }
+                reminderStatusMessage = "Notification permission denied. Enable notifications in iOS Settings."
+            case .notDetermined:
+                if store.preferences.remindersEnabled {
+                    store.setRemindersEnabled(false)
+                }
+                reminderStatusMessage = nil
+            case .authorized, .provisional, .ephemeral:
+                if store.preferences.remindersEnabled {
+                    reminderStatusMessage = "Reminders scheduled for the next 7 days (up to 64 notifications)."
+                } else {
+                    reminderStatusMessage = nil
+                }
+            @unknown default:
+                break
+            }
+        }
+    }
+
+    private static var appVersion: String {
+        (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+    }
+
+    private static func formattedBackupDate() -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: .now)
     }
 
     private func presentAlert(title: String, message: String) {
@@ -654,6 +750,7 @@ private struct SemesterEditorSheet: View {
             }
             .navigationTitle(existing == nil ? "New Semester" : "Edit Semester")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -710,6 +807,7 @@ private struct SemesterEditorSheet: View {
 
 private struct SettingsHoldConfirmSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     let title: String
     let message: String
@@ -718,7 +816,7 @@ private struct SettingsHoldConfirmSheet: View {
     let onCancel: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
@@ -745,7 +843,7 @@ private struct SettingsHoldConfirmSheet: View {
             .padding(20)
             .obsidianSheetBacking()
             .presentationDragIndicator(.visible)
-            .presentationDetents([.fraction(0.40)])
+            .presentationDetents([.height(300), .medium])
         }
     }
 }

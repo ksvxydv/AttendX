@@ -51,6 +51,24 @@ final class TimetableImportViewModel: ObservableObject {
         self.scannerClient = scannerClient
     }
 
+    deinit {
+        if let url = cachedPdfURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    static func cleanupStaleScanTempFiles(fileManager: FileManager = .default) {
+        let tempDir = fileManager.temporaryDirectory
+        guard let items = try? fileManager.contentsOfDirectory(
+            at: tempDir,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        for url in items where url.lastPathComponent.hasPrefix("bunkmath-scan-") {
+            try? fileManager.removeItem(at: url)
+        }
+    }
+
     var canRunAiVision: Bool {
         !cachedImages.isEmpty || cachedPdfURL != nil
     }
@@ -92,6 +110,9 @@ final class TimetableImportViewModel: ObservableObject {
             return
         }
 
+        if let previous = cachedPdfURL {
+            try? FileManager.default.removeItem(at: previous)
+        }
         cachedPdfURL = tempCopy
         cachedImages = []
         isOfflinePdf = true
@@ -207,6 +228,9 @@ final class TimetableImportViewModel: ObservableObject {
     func scanImages(_ images: [UIImage], store: BunkMathStore) {
         guard !images.isEmpty else { return }
         cachedImages = images
+        if let previous = cachedPdfURL {
+            try? FileManager.default.removeItem(at: previous)
+        }
         cachedPdfURL = nil
         cachedPdfPages = []
         cachedPdfPageCount = 0
@@ -214,9 +238,13 @@ final class TimetableImportViewModel: ObservableObject {
         hasManualEdits = false
         errorBanner = nil
         statusBanner = nil
-        aiVisionScopeNotice = images.count > IOSScannerClient.maxFullImages
-            ? "Note: If you opt into AI Vision, only the first 2 of \(images.count) images will be scanned."
-            : nil
+        if images.count > IOSScannerClient.maxFullImages {
+            aiVisionScopeNotice = "Offline OCR scans image 1 of \(images.count). If you opt into AI Vision, only the first 2 of \(images.count) images will be scanned."
+        } else if images.count > 1 {
+            aiVisionScopeNotice = "Offline OCR scans only image 1 of \(images.count). Opt into AI Vision to scan both images."
+        } else {
+            aiVisionScopeNotice = nil
+        }
         phase = .scanning("Running Apple Vision OCR on-device...")
 
         let primaryImage = images[0]
@@ -392,10 +420,53 @@ final class TimetableImportViewModel: ObservableObject {
         let old = slots[idx]
         let cleanRoom = RoomNameSanitizer.shared.sanitize(raw: room)
         let cleanName = subjectName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedName = cleanName.isEmpty ? old.subjectName : cleanName
+
+        var targetSubjectDraftId = old.subjectDraftId
+        if resolvedName != old.subjectName {
+            let normalizedNew = resolvedName.lowercased()
+            if let existingDraft = subjects.first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedNew }) {
+                targetSubjectDraftId = existingDraft.draftId
+            } else {
+                let siblingCount = slots.filter { $0.subjectDraftId == old.subjectDraftId && $0.draftId != old.draftId }.count
+                if siblingCount == 0, let subjectIdx = subjects.firstIndex(where: { $0.draftId == old.subjectDraftId }) {
+                    let existing = subjects[subjectIdx]
+                    let matchedExisting = store.subjects.first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedNew }
+                    let newMatch: SubjectMatchStatus = matchedExisting.map { SubjectMatchStatusMatchedExisting(existingId: $0.id) } ?? SubjectMatchStatusNewSubject.shared
+                    subjects[subjectIdx] = existing.doCopy(
+                        draftId: existing.draftId,
+                        code: existing.code,
+                        name: resolvedName,
+                        instructorName: existing.instructorName,
+                        colorArgb: existing.colorArgb,
+                        matchStatus: newMatch,
+                        isIncluded: true
+                    )
+                } else {
+                    let newDraftId = "sub_edit_\(UUID().uuidString)"
+                    let matchedExisting = store.subjects.first { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedNew }
+                    let newMatch: SubjectMatchStatus = matchedExisting.map { SubjectMatchStatusMatchedExisting(existingId: $0.id) } ?? SubjectMatchStatusNewSubject.shared
+                    let colorArgb = BunkMathSubjectColors.defaultColor(forIndex: subjects.count)
+                    subjects.append(
+                        ImportedSubjectDraft(
+                            draftId: newDraftId,
+                            code: nil,
+                            name: resolvedName,
+                            instructorName: nil,
+                            colorArgb: colorArgb,
+                            matchStatus: newMatch,
+                            isIncluded: true
+                        )
+                    )
+                    targetSubjectDraftId = newDraftId
+                }
+            }
+        }
+
         slots[idx] = old.doCopy(
             draftId: old.draftId,
-            subjectDraftId: old.subjectDraftId,
-            subjectName: cleanName.isEmpty ? old.subjectName : cleanName,
+            subjectDraftId: targetSubjectDraftId,
+            subjectName: resolvedName,
             componentType: componentType.toKotlin,
             rawComponentType: componentType.shortBadge,
             units: Int32(min(max(units, 1), 3)),
@@ -456,6 +527,13 @@ final class TimetableImportViewModel: ObservableObject {
     }
 
     func reset() {
+        if let url = cachedPdfURL {
+            try? FileManager.default.removeItem(at: url)
+        }
+        cachedPdfURL = nil
+        cachedPdfPages = []
+        cachedPdfPageCount = 0
+        cachedImages = []
         phase = .picker
         errorBanner = nil
         statusBanner = nil
@@ -540,6 +618,7 @@ final class TimetableImportViewModel: ObservableObject {
 
 struct TimetableImportView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BunkMathStore
     @StateObject private var viewModel = TimetableImportViewModel()
@@ -551,7 +630,7 @@ struct TimetableImportView: View {
     @State private var showNoSemesterAlert = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         NavigationStack {
             ZStack {
@@ -572,6 +651,7 @@ struct TimetableImportView: View {
             }
             .navigationTitle("Scan Timetable")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close") { dismiss() }
@@ -614,23 +694,36 @@ struct TimetableImportView: View {
                 allowedContentTypes: [.pdf],
                 allowsMultipleSelection: false
             ) { result in
-                if case .success(let urls) = result, let url = urls.first {
-                    viewModel.scanPDF(url: url, store: store)
+                switch result {
+                case .success(let urls):
+                    if let url = urls.first {
+                        viewModel.scanPDF(url: url, store: store)
+                    }
+                case .failure(let error):
+                    viewModel.phase = .failed("Could not import PDF: \(error.localizedDescription)")
                 }
             }
             .onChange(of: selectedPhotoItems) { _, items in
                 guard !items.isEmpty else { return }
                 Task {
                     var loaded: [UIImage] = []
+                    var firstError: Error?
                     for item in items.prefix(4) {
-                        if let data = try? await item.loadTransferable(type: Data.self),
-                           let image = UIImage(data: data) {
-                            loaded.append(image)
+                        do {
+                            if let data = try await item.loadTransferable(type: Data.self),
+                               let image = UIImage(data: data) {
+                                loaded.append(image)
+                            }
+                        } catch {
+                            if firstError == nil { firstError = error }
                         }
                     }
                     selectedPhotoItems = []
                     if !loaded.isEmpty {
                         viewModel.scanImages(loaded, store: store)
+                    } else {
+                        let detail = firstError?.localizedDescription ?? "The selected photo could not be decoded."
+                        viewModel.phase = .failed("Could not load photo: \(detail)")
                     }
                 }
             }
@@ -997,7 +1090,7 @@ struct TimetableImportView: View {
 
     private func draftSlotRow(slot: ImportedSlotDraft, palette: BunkMathPalette) -> some View {
         let cleanRoom = RoomNameSanitizer.shared.sanitize(raw: slot.roomNumber)
-        let confidenceInfo = confidenceBadge(slot.confidence)
+        let confidenceInfo = confidenceBadge(slot.confidence, isDark: palette.isDark)
 
         return BunkMathCard(padding: 12) {
             HStack(alignment: .top, spacing: 10) {
@@ -1158,14 +1251,14 @@ struct TimetableImportView: View {
         }
     }
 
-    private func confidenceBadge(_ confidence: Confidence) -> (label: String, background: Color, foreground: Color) {
+    private func confidenceBadge(_ confidence: Confidence, isDark: Bool) -> (label: String, background: Color, foreground: Color) {
         switch confidence {
         case .green:
-            ("GREEN", Color(hex: 0x10B981, opacity: 0.18), Color(hex: 0x10B981))
+            ("GREEN", Color(hex: 0x10B981, opacity: 0.18), isDark ? Color(hex: 0x34D399) : Color(hex: 0x047857))
         case .amber:
-            ("AMBER", Color(hex: 0xF59E0B, opacity: 0.20), Color(hex: 0xD97706))
+            ("AMBER", Color(hex: 0xF59E0B, opacity: 0.20), isDark ? Color(hex: 0xFBBF24) : Color(hex: 0xB45309))
         default:
-            ("RED", Color(hex: 0xEF4444, opacity: 0.20), Color(hex: 0xEF4444))
+            ("RED", Color(hex: 0xEF4444, opacity: 0.20), isDark ? Color(hex: 0xF87171) : Color(hex: 0xDC2626))
         }
     }
 
@@ -1238,6 +1331,7 @@ private struct DraftSlotEditorSheet: View {
             }
             .navigationTitle("Edit Draft Slot")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

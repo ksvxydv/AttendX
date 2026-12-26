@@ -8,6 +8,7 @@ struct BunkMathApp: App {
 
     init() {
         AttendanceReportExporter.cleanupStaleReports()
+        TimetableImportViewModel.cleanupStaleScanTempFiles()
         let productionStore = BunkMathStore.makeProduction()
         _store = StateObject(wrappedValue: productionStore)
 
@@ -25,10 +26,19 @@ struct BunkMathApp: App {
         WindowGroup {
             ContentView(themeManager: themeManager)
                 .environmentObject(store)
-                .preferredColorScheme(themeManager.preferredColorScheme)
+                .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
+                .preferredColorScheme(themeManager.effectiveColorScheme)
+                .onAppear {
+                    themeManager.refreshSystemColorScheme()
+                    themeManager.syncVisualProgressWithMode()
+                }
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         store.refresh()
+                        themeManager.refreshSystemColorScheme()
+                        if themeManager.mode == .system {
+                            themeManager.syncVisualProgressWithMode()
+                        }
                     }
                 }
         }

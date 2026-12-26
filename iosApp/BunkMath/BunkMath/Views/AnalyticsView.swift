@@ -4,6 +4,7 @@ import UIKit
 
 struct AnalyticsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @EnvironmentObject private var store: BunkMathStore
     @Binding var selectedWhatIfSubjectId: String?
     let onOpenSettings: () -> Void
@@ -25,7 +26,7 @@ struct AnalyticsView: View {
     @State private var exportFailedPng = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let overall = store.overallSummary()
         let simulation = store.simulateWhatIf(
             subjectId: selectedWhatIfSubjectId,

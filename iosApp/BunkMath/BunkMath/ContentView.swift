@@ -37,45 +37,51 @@ struct ContentView: View {
     @State private var whatIfSubjectId: String?
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.interpolated(progress: themeManager.visualProgress)
 
-        Group {
-            if store.activeSemester == nil {
-                OnboardingView(themeManager: themeManager)
-            } else {
-                TabView(selection: $selectedTab) {
-                    Tab(BunkMathTab.today.title, systemImage: BunkMathTab.today.systemImage, value: .today) {
-                        TodayView(onOpenSettings: { showSettings = true })
-                    }
+        ZStack {
+            Group {
+                if store.activeSemester == nil {
+                    OnboardingView(themeManager: themeManager)
+                } else {
+                    TabView(selection: $selectedTab) {
+                        Tab(BunkMathTab.today.title, systemImage: BunkMathTab.today.systemImage, value: .today) {
+                            TodayView(onOpenSettings: { showSettings = true })
+                        }
 
-                    Tab(BunkMathTab.subjects.title, systemImage: BunkMathTab.subjects.systemImage, value: .subjects) {
-                        SubjectsView(
-                            onOpenSettings: { showSettings = true },
-                            onOpenWhatIf: { subjectId in
-                                whatIfSubjectId = subjectId
-                                selectedTab = .analytics
-                            }
-                        )
-                    }
+                        Tab(BunkMathTab.subjects.title, systemImage: BunkMathTab.subjects.systemImage, value: .subjects) {
+                            SubjectsView(
+                                onOpenSettings: { showSettings = true },
+                                onOpenWhatIf: { subjectId in
+                                    whatIfSubjectId = subjectId
+                                    selectedTab = .analytics
+                                }
+                            )
+                        }
 
-                    Tab(BunkMathTab.timetable.title, systemImage: BunkMathTab.timetable.systemImage, value: .timetable) {
-                        TimetableView(onOpenSettings: { showSettings = true })
-                    }
+                        Tab(BunkMathTab.timetable.title, systemImage: BunkMathTab.timetable.systemImage, value: .timetable) {
+                            TimetableView(onOpenSettings: { showSettings = true })
+                        }
 
-                    Tab(BunkMathTab.analytics.title, systemImage: BunkMathTab.analytics.systemImage, value: .analytics) {
-                        AnalyticsView(
-                            selectedWhatIfSubjectId: $whatIfSubjectId,
-                            onOpenSettings: { showSettings = true }
-                        )
+                        Tab(BunkMathTab.analytics.title, systemImage: BunkMathTab.analytics.systemImage, value: .analytics) {
+                            AnalyticsView(
+                                selectedWhatIfSubjectId: $whatIfSubjectId,
+                                onOpenSettings: { showSettings = true }
+                            )
+                        }
                     }
-                }
-                .tint(palette.accentChrome)
-                .sheet(isPresented: $showSettings) {
-                    SettingsView(themeManager: themeManager)
-                        .environmentObject(store)
+                    .tint(palette.accentChrome)
+                    .sheet(isPresented: $showSettings) {
+                        SettingsView(themeManager: themeManager)
+                            .environmentObject(store)
+                            .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
+                    }
                 }
             }
+
+            EclipseVignetteOverlay(totality: palette.totality)
         }
+        .environment(\.bunkMathThemeProgress, themeManager.visualProgress)
         .animation(.easeInOut(duration: 0.25), value: store.activeSemester?.id)
     }
 }

@@ -1504,7 +1504,7 @@ export function createWorkerHandler({ fetchImpl = globalThis.fetch, nowImpl = ()
       const clientHeader = request.headers.get("X-BunkMath-Client") || "";
       if (
         !timingSafeEqualStrings(token, env.APP_CLIENT_SECRET) ||
-        clientHeader !== "bunkmath-android"
+        (clientHeader !== "bunkmath-android" && clientHeader !== "bunkmath-ios")
       ) {
         return errorEnvelope({
           status: 401,

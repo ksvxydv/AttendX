@@ -5,6 +5,7 @@ import SwiftUI
 /// overlay layer, and fires a haptic tick on completion. Mirrors Android `HoldToConfirmButton`.
 struct HoldToConfirmButton: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
@@ -21,7 +22,7 @@ struct HoldToConfirmButton: View {
     @State private var holdTask: Task<Void, Never>?
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let softBg = palette.status.absentSoftBackground
         let softFg = palette.status.onAbsentSoft
         let solidBg = palette.status.absentFill

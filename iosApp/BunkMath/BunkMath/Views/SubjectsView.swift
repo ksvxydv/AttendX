@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SubjectsView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @EnvironmentObject private var store: BunkMathStore
     let onOpenSettings: () -> Void
     let onOpenWhatIf: (String) -> Void
@@ -14,7 +15,7 @@ struct SubjectsView: View {
     @State private var pendingDeleteSubject: IOSSubject?
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let favorites = store.preferences.favoriteSubjectIds
         let normalizedQuery = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let active = store.activeSubjects
@@ -275,6 +276,7 @@ private enum SubjectEditorContext: Identifiable {
 
 private struct CompactSubjectCard: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let subject: IOSSubject
     let snapshot: AttendanceSnapshot?
     let baselines: [IOSSubjectBaseline]
@@ -293,7 +295,7 @@ private struct CompactSubjectCard: View {
     @State private var baselineTotal = 0
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let isOnTrack = snapshot?.isOnTrack ?? true
         let percentText = snapshot?.formattedPercentage ?? "—"
         let ratioText = snapshot.map { "\($0.presentUnits)/\($0.totalCountedUnits)" } ?? "0/0"
@@ -388,7 +390,7 @@ private struct CompactSubjectCard: View {
                                         .onChange(of: baselineAttended) { _, newValue in
                                             if newValue > baselineTotal { baselineTotal = newValue }
                                         }
-                                    Stepper("Tot: \(baselineTotal)", value: $baselineTotal, in: baselineAttended...500)
+                                    Stepper("Tot: \(baselineTotal)", value: $baselineTotal, in: baselineAttended...max(baselineTotal, baselineAttended, 500))
                                         .font(.caption.monospacedDigit())
                                 }
                                 HStack {
@@ -503,6 +505,7 @@ private struct CompactSubjectCard: View {
 
 private struct SubjectEditorSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BunkMathStore
 
@@ -526,7 +529,7 @@ private struct SubjectEditorSheet: View {
     }
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let canSave = !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         NavigationStack {
@@ -591,11 +594,11 @@ private struct SubjectEditorSheet: View {
                 }
 
                 Section("Prior Attendance Baseline") {
-                    Stepper("Attended: \(baselineAttended)", value: $baselineAttended, in: 0...500)
+                    Stepper("Attended: \(baselineAttended)", value: $baselineAttended, in: 0...max(baselineTotal, baselineAttended, 500))
                         .onChange(of: baselineAttended) { _, newValue in
                             if newValue > baselineTotal { baselineTotal = newValue }
                         }
-                    Stepper("Total Held: \(baselineTotal)", value: $baselineTotal, in: baselineAttended...500)
+                    Stepper("Total Held: \(baselineTotal)", value: $baselineTotal, in: baselineAttended...max(baselineTotal, baselineAttended, 500))
                 }
 
                 Section {
@@ -633,6 +636,7 @@ private struct SubjectEditorSheet: View {
             }
             .navigationTitle(editingSubject == nil ? "New Subject" : "Edit Subject")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -711,6 +715,7 @@ private struct SubjectEditorSheet: View {
 
 private struct DeleteConfirmSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     let title: String
     let message: String
@@ -718,7 +723,7 @@ private struct DeleteConfirmSheet: View {
     let onConfirm: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
@@ -742,7 +747,7 @@ private struct DeleteConfirmSheet: View {
             .padding(20)
             .obsidianSheetBacking()
             .presentationDragIndicator(.visible)
-            .presentationDetents([.fraction(0.36)])
+            .presentationDetents([.height(280), .medium])
         }
     }
 }

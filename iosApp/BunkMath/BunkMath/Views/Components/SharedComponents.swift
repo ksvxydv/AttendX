@@ -2,12 +2,13 @@ import SwiftUI
 
 struct SharedStatusPill: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let title: String
     let isOnTrack: Bool
     var compact: Bool = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let foreground: Color = isOnTrack
             ? (palette.isDark ? palette.status.onPresentSoft : palette.textPrimary)
             : palette.status.onAbsentSoft
@@ -30,13 +31,14 @@ struct SharedStatusPill: View {
 
 struct SharedMetricChip: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let label: String
     let value: String
     var subtitle: String? = nil
     var fillHeight: Bool = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
@@ -69,12 +71,13 @@ struct SharedMetricChip: View {
 
 struct SharedPlaceholderCard: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let icon: String
     let title: String
     let message: String
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         BunkMathCard(padding: 20) {
             VStack(alignment: .leading, spacing: 10) {
@@ -95,10 +98,11 @@ struct SharedPlaceholderCard: View {
 
 struct ComponentBadge: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let type: IOSComponentType
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         Text(type.shortBadge)
             .font(.caption2.weight(.semibold))
@@ -112,10 +116,11 @@ struct ComponentBadge: View {
 
 struct UnitsBadge: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let units: Int
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         Text("\(units)x")
             .font(.caption2.weight(.semibold).monospacedDigit())
@@ -128,13 +133,14 @@ struct UnitsBadge: View {
 
 struct AttendanceActionPill: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let status: IOSAttendanceStatus
     let isSelected: Bool
     var compact: Bool = false
     let action: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let activeFill: Color = switch status {
         case .present: palette.status.presentFill
         case .absent: palette.status.absentFill
@@ -170,11 +176,12 @@ struct AttendanceActionPill: View {
 
 struct SectionHeaderLabel: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let title: String
     var trailing: String? = nil
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         HStack(alignment: .firstTextBaseline) {
             Text(title.uppercased())
@@ -193,12 +200,13 @@ struct SectionHeaderLabel: View {
 
 struct UndoToastBanner: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let message: String
     let onUndo: () -> Void
     let onDismiss: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         HStack(spacing: 12) {
             Text(message)

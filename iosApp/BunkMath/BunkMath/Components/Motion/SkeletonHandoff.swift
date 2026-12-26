@@ -47,6 +47,7 @@ struct SkeletonHandoff<Skeleton: View, Content: View>: View {
 /// Reusable shimmering placeholder bar matching BunkMath surface tokens.
 struct SkeletonBone: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var height: CGFloat = 14
@@ -54,7 +55,7 @@ struct SkeletonBone: View {
     @State private var shimmerPhase: CGFloat = -0.6
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let baseColor = palette.isDark ? Color(hex: 0x15171E) : Color(hex: 0xE9ECEF)
         let highlightColor = palette.isDark ? Color(hex: 0x222632) : Color(hex: 0xF5F6F8)
 

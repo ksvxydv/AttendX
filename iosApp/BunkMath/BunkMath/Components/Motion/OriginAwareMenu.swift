@@ -14,6 +14,7 @@ struct OriginMenuAction: Identifiable {
 /// motion so it never clips inside scroll containers, respecting `accessibilityReduceMotion`.
 struct OriginAwareMenuAnchor<Trigger: View>: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let actions: [OriginMenuAction]
@@ -22,7 +23,7 @@ struct OriginAwareMenuAnchor<Trigger: View>: View {
     @State private var isPresented = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let standardActions = actions.filter { !$0.isDestructive }
         let destructiveActions = actions.filter { $0.isDestructive }
 

@@ -121,13 +121,14 @@ nonisolated enum TodayAnimationMath {
 /// Mirrors Android `TodayContextualIllustrationCard` (`TodayEmptyIllustrations.kt`).
 struct TodayContextualIllustrationCard: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let state: TodayIllustrationState
     var subtitleOverride: String? = nil
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let accentBorder: Color = switch state {
         case .noClasses: palette.border
         case .allAttended: palette.status.presentAccent.opacity(0.34)
@@ -175,12 +176,13 @@ struct TodayContextualIllustrationCard: View {
 /// `NO_CLASSES`, `ALL_CANCELLED`). Renders a calm static frame when Reduce Motion is enabled.
 struct TodayAnimatedIllustration: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let state: TodayIllustrationState
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         if reduceMotion {
             illustrationCanvas(
@@ -689,6 +691,7 @@ struct TodayAnimatedIllustration: View {
 /// Mirrors Android `CosmicOrbitalRing` used in `OverallSummaryHeroCard`.
 struct CosmicOrbitalRing: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let percentageText: String
@@ -700,7 +703,7 @@ struct CosmicOrbitalRing: View {
     @State private var animatedProgress: Double = 0
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let targetProgress = min(max(progressFraction, 0), 1)
         let activeColors = ringColors(palette: palette)
 
@@ -765,7 +768,7 @@ struct CosmicOrbitalRing: View {
         if palette.isDark {
             return (palette.status.presentAccent, Color(hex: 0x38BDF8))
         }
-        return (palette.status.presentAccent, palette.status.presentAccent)
+        return (palette.textPrimary, palette.textPrimary)
     }
 
     private func ringCanvas(
@@ -869,22 +872,17 @@ struct CosmicOrbitalRing: View {
 /// Cyan-tinted Holiday banner mirroring Android `TodayScreen.kt` `holiday_banner`.
 struct TodayHolidayBanner: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let label: String
     let onClear: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
-        let containerBg = palette.isDark
-            ? Color(hex: 0x38BDF8, opacity: 0.20)
-            : Color(hex: 0xE1F5FE)
-        let contentInk = palette.isDark
-            ? Color(hex: 0x7DD3FC)
-            : palette.status.cancelledFill
-        let borderHighlight = palette.isDark
-            ? Color(hex: 0x38BDF8, opacity: 0.30)
-            : Color(hex: 0x0284C7, opacity: 0.30)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
+        let containerBg = palette.subtleSurface
+        let contentInk = palette.textPrimary
+        let borderHighlight = palette.borderHighlight
 
         HStack(spacing: 12) {
             Group {

@@ -531,7 +531,7 @@ nonisolated struct IOSPreferences: Equatable, Sendable {
         defaultLabUnits: 1,
         remindersEnabled: true,
         exactAlarmEnabled: true,
-        themeMode: .dark,
+        themeMode: .system,
         favoriteSubjectIds: []
     )
 
@@ -541,7 +541,7 @@ nonisolated struct IOSPreferences: Equatable, Sendable {
         defaultLabUnits: Int = 1,
         remindersEnabled: Bool = true,
         exactAlarmEnabled: Bool = true,
-        themeMode: IOSThemeMode = .dark,
+        themeMode: IOSThemeMode = .system,
         favoriteSubjectIds: Set<String> = []
     ) {
         self.targetPercent = min(max(targetPercent, 1), 100)

@@ -10,6 +10,7 @@ enum PulseConfirmState: Equatable {
 
 struct PulseConfirmButton: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let title: String
@@ -24,7 +25,7 @@ struct PulseConfirmButton: View {
     @State private var checkTrim: CGFloat = 0
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let isConfirmed = state == .confirmed
         let bgColor: Color = isConfirmed
             ? palette.status.presentFill

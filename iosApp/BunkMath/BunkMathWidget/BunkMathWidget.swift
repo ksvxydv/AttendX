@@ -224,7 +224,7 @@ private struct SmallWidgetView: View {
                 .font(.system(size: 31, weight: .medium, design: .monospaced))
                 .monospacedDigit()
                 .tracking(-0.8)
-                .foregroundStyle(palette.textPrimary)
+                .foregroundStyle(snapshot.isOnTrack || !snapshot.hasActiveSemester ? palette.textPrimary : palette.signalRed)
                 .minimumScaleFactor(0.72)
                 .lineLimit(1)
 

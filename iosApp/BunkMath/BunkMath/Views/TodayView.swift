@@ -3,6 +3,7 @@ import SwiftUI
 
 struct TodayView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @EnvironmentObject private var store: BunkMathStore
     let onOpenSettings: () -> Void
@@ -17,7 +18,7 @@ struct TodayView: View {
     }
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let semester = store.activeSemester
         let overall = store.overallSummary()
         let todayHoliday = store.holiday(for: todayEpochDay)
@@ -414,13 +415,14 @@ struct TodayView: View {
 
 private struct ScheduledClassRow: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let occurrence: IOSScheduledOccurrence
     let subject: IOSSubject
     let record: IOSAttendanceRecord?
     let onMark: (IOSAttendanceStatus) -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let slot = occurrence.slot
         let cleanRoom = BunkMathDate.cleanRoomLabel(slot.roomNumber)
         let meetingURL = BunkMathDate.parseMeetingURL(subject.meetingUrl)
@@ -522,13 +524,14 @@ private struct ScheduledClassRow: View {
 
 private struct ExtraClassRow: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let record: IOSAttendanceRecord
     let subject: IOSSubject
     let onMark: (IOSAttendanceStatus) -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         BunkMathCard(padding: 13) {
             VStack(alignment: .leading, spacing: 10) {
@@ -583,6 +586,7 @@ private struct ExtraClassRow: View {
 
 struct ExtraClassSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BunkMathStore
 
@@ -596,7 +600,7 @@ struct ExtraClassSheet: View {
     @State private var saveState: PulseConfirmState = .idle
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         NavigationStack {
             Form {
@@ -680,6 +684,7 @@ struct ExtraClassSheet: View {
             }
             .navigationTitle("Extra Class")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -699,6 +704,7 @@ struct ExtraClassSheet: View {
 
 struct QuickCalendarSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BunkMathStore
 
@@ -717,7 +723,7 @@ struct QuickCalendarSheet: View {
     }
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let firstOfMonth = EpochDayCalendar.shared.toEpochDay(year: Int32(displayedYear), month: Int32(displayedMonth), day: 1)
         let leadingBlanks = BunkMathDate.dayOfWeek(firstOfMonth) - 1
         let daysInMonth = Int(EpochDayCalendar.shared.daysInMonth(year: Int32(displayedYear), month: Int32(displayedMonth)))
@@ -891,6 +897,17 @@ struct QuickCalendarSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .obsidianSheetBacking()
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Today") {
+                        let civil = EpochDayCalendar.shared.fromEpochDay(epochDay: today)
+                        displayedYear = Int(civil.year)
+                        displayedMonth = Int(civil.month)
+                        selectedEpochDay = today
+                    }
+                    .fontWeight(.medium)
+                    .foregroundStyle(palette.textPrimary)
+                    .disabled(selectedEpochDay == today && displayedYear == Int(EpochDayCalendar.shared.fromEpochDay(epochDay: today).year) && displayedMonth == Int(EpochDayCalendar.shared.fromEpochDay(epochDay: today).month))
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                         .fontWeight(.medium)
@@ -929,7 +946,7 @@ struct QuickCalendarSheet: View {
         case .hasAbsent: palette.status.absentAccent
         case .cancelled: palette.status.cancelledDot
         case .holiday: inverted ? (palette.isDark ? Color.black.opacity(0.6) : Color.white.opacity(0.75)) : palette.textMuted
-        case .unmarked: inverted ? (palette.isDark ? Color.black.opacity(0.35) : Color.white.opacity(0.55)) : palette.borderHighlight
+        case .unmarked: inverted ? (palette.isDark ? Color.black.opacity(0.35) : Color.white.opacity(0.55)) : (palette.isDark ? palette.borderHighlight : palette.textMuted.opacity(0.45))
         case .none: .clear
         default: .clear
         }

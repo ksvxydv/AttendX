@@ -12,6 +12,7 @@ struct MorphingProgressButton: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let label: String
@@ -34,7 +35,7 @@ struct MorphingProgressButton: View {
     @State private var transitionTask: Task<Void, Never>?
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let isPrimary = style == .primary
         let baseBg = isPrimary ? palette.textPrimary : palette.subtleSurface
         let baseFg = isPrimary ? (palette.isDark ? Color.black : Color.white) : palette.textPrimary
@@ -46,7 +47,7 @@ struct MorphingProgressButton: View {
             switch phase {
             case .success: palette.status.presentAccent
             case .failure: palette.status.absentAccent
-            case .loading, .idle: palette.isDark ? Color(hex: 0x38BDF8) : palette.textPrimary
+            case .loading, .idle: palette.textPrimary
             }
         }()
 

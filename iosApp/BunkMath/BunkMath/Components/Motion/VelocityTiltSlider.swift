@@ -5,6 +5,7 @@ import SwiftUI
 /// Mirrors Android `VelocityTiltSlider` and honors `accessibilityReduceMotion`.
 struct VelocityTiltSlider: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @Binding var value: Int
@@ -22,8 +23,8 @@ struct VelocityTiltSlider: View {
     private let trackHeight: CGFloat = 6
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
-        let activeColor = palette.isDark ? Color(hex: 0x38BDF8) : palette.textPrimary
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
+        let activeColor = palette.textPrimary
         let inactiveColor = palette.isDark ? Color(hex: 0x23252E) : Color(hex: 0xE0E2E8)
         let thumbColor = palette.isDark ? Color.white : palette.textPrimary
         let bubbleBg = palette.isDark ? Color(hex: 0xF5F5F7) : palette.textPrimary

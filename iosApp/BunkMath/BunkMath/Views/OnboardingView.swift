@@ -21,7 +21,7 @@ struct OnboardingView: View {
     @State private var showAlert = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.interpolated(progress: themeManager.visualProgress)
         let isValidName = !semesterName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         let isValidRange = BunkMathDate.epochDay(from: endDate) >= BunkMathDate.epochDay(from: startDate)
 

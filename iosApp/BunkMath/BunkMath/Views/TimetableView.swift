@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TimetableView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @EnvironmentObject private var store: BunkMathStore
     let onOpenSettings: () -> Void
 
@@ -11,7 +12,7 @@ struct TimetableView: View {
     @State private var showTimetableScanner = false
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let slots = store.visibleSlots(forDayOfWeek: selectedDayOfWeek)
 
         NavigationStack {
@@ -169,13 +170,14 @@ private enum SlotEditorContext: Identifiable {
 
 private struct TimetableSlotRow: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     let slot: IOSTimetableSlot
     let subject: IOSSubject
     let onEdit: () -> Void
     let onRemove: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let cleanRoom = BunkMathDate.cleanRoomLabel(slot.roomNumber)
         let meetingURL = BunkMathDate.parseMeetingURL(subject.meetingUrl)
 
@@ -252,13 +254,14 @@ private struct TimetableSlotRow: View {
 
 private struct SlotRemoveConfirmSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     let title: String
     let message: String
     let onConfirm: () -> Void
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
 
         NavigationStack {
             VStack(alignment: .leading, spacing: 18) {
@@ -282,7 +285,7 @@ private struct SlotRemoveConfirmSheet: View {
             .padding(20)
             .obsidianSheetBacking()
             .presentationDragIndicator(.visible)
-            .presentationDetents([.fraction(0.36)])
+            .presentationDetents([.height(280), .medium])
         }
     }
 }
@@ -291,6 +294,7 @@ private struct SlotRemoveConfirmSheet: View {
 
 private struct SlotEditorSheet: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.bunkMathThemeProgress) private var themeProgress
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var store: BunkMathStore
 
@@ -313,7 +317,7 @@ private struct SlotEditorSheet: View {
     }
 
     var body: some View {
-        let palette = BunkMathPalette.current(for: colorScheme)
+        let palette = BunkMathPalette.resolve(colorScheme: colorScheme, progress: themeProgress)
         let startMins = BunkMathDate.minutesFromMidnight(from: startTime)
         let endMins = BunkMathDate.minutesFromMidnight(from: endTime)
         let isValidTime = endMins > startMins
@@ -413,6 +417,7 @@ private struct SlotEditorSheet: View {
             }
             .navigationTitle(editingSlot == nil ? "Add Slot" : "Edit Slot")
             .navigationBarTitleDisplayMode(.inline)
+            .obsidianSheetBacking()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }

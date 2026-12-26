@@ -372,7 +372,8 @@ nonisolated enum AttendanceReportExporter {
             .font: UIFont.systemFont(ofSize: 9.5, weight: .regular),
             .foregroundColor: muted,
         ]
-        let footer = "Generated offline by BunkMath iOS v1.3.0 • Powered by BunkMathShared" as NSString
+        let version = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "1.0.0"
+        let footer = "Generated offline by BunkMath iOS v\(version) • Powered by BunkMathShared" as NSString
         footer.draw(at: CGPoint(x: margin, y: pageRect.height - 38), withAttributes: attrs)
         let right = "Monochrome Summary" as NSString
         let rightWidth = right.size(withAttributes: attrs).width

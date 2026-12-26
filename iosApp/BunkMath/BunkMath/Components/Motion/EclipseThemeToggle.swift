@@ -8,6 +8,8 @@ import SwiftUI
 /// Dark -> Light is the exact mathematical reverse of Light -> Dark with zero bounce or squash.
 nonisolated enum EclipseToggleMath {
     static let toggleDurationSeconds: TimeInterval = 1.15
+    static let minimumSettleDurationSeconds: TimeInterval = 0.30
+    static let dwellAmplitude: Double = 0.55
 
     static let trackWidth: CGFloat = 156
     static let trackHeight: CGFloat = 68
@@ -20,11 +22,6 @@ nonisolated enum EclipseToggleMath {
     static let eclipseRimWidth: CGFloat = 1.5
     static let sunMaxScale: Double = 1.28
     static let inactiveSunMaxAlpha: Double = 0.65
-
-    private static let tEaseOutSplit: Double = 0.38
-    private static let tLingerEnd: Double = 0.58
-    private static let pEclipseStart: Double = 0.50
-    private static let pEclipseEnd: Double = 0.55
 
     private static let themeMixSegment: Double = 0.25
     private static let themeMixY: [Double] = [0.00, 0.24, 0.60, 0.84, 1.00]
@@ -62,26 +59,20 @@ nonisolated enum EclipseToggleMath {
         return smoothstep((0.65 - x) / 0.10)
     }
 
+    /// Strictly monotonic totality-dwell curve:
+    /// `e = smoothstep(u)`, then `p = e + (0.55 / (2 * pi)) * sin(2 * pi * e)`.
+    /// Keeps zero-velocity starts/ends, guarantees `dp/de >= 0.45`, and lingers around `p = 0.5`.
     static func progressForNormalizedTime(_ t: Double) -> Double {
-        let u = clamp01(t)
-        if u <= tEaseOutSplit {
-            return lerp(0, pEclipseStart, symmetricEaseInOut(u / tEaseOutSplit))
-        }
-        if u <= tLingerEnd {
-            return lerp(pEclipseStart, pEclipseEnd, (u - tEaseOutSplit) / (tLingerEnd - tEaseOutSplit))
-        }
-        return lerp(pEclipseEnd, 1, symmetricEaseInOut((u - tLingerEnd) / (1 - tLingerEnd)))
+        let e = smoothstep(t)
+        return clamp01(e + (dwellAmplitude / (2.0 * .pi)) * sin(2.0 * .pi * e))
     }
 
     static func normalizedTimeForProgress(_ p: Double) -> Double {
         let target = clamp01(p)
         if target == 0 { return 0 }
         if target == 1 { return 1 }
-        if target >= pEclipseStart && target <= pEclipseEnd {
-            return lerp(tEaseOutSplit, tLingerEnd, (target - pEclipseStart) / (pEclipseEnd - pEclipseStart))
-        }
-        var low: Double = target < pEclipseStart ? 0 : tLingerEnd
-        var high: Double = target < pEclipseStart ? tEaseOutSplit : 1
+        var low: Double = 0
+        var high: Double = 1
         for _ in 0..<28 {
             let mid = (low + high) * 0.5
             if progressForNormalizedTime(mid) < target {
@@ -91,6 +82,12 @@ nonisolated enum EclipseToggleMath {
             }
         }
         return (low + high) * 0.5
+    }
+
+    /// Scales transition duration proportionally to remaining distance with a crisp floor.
+    static func settleDuration(from startProgress: Double, to destProgress: Double) -> TimeInterval {
+        let distance = abs(clamp01(destProgress) - clamp01(startProgress))
+        return max(minimumSettleDurationSeconds, distance * toggleDurationSeconds)
     }
 
     static func thumbCenterXFraction(_ p: Double) -> CGFloat {
@@ -165,13 +162,6 @@ nonisolated enum EclipseToggleMath {
         return x * x * (3 - 2 * x)
     }
 
-    private static func symmetricEaseInOut(_ u: Double) -> Double {
-        let x = clamp01(u)
-        if x < 0.5 { return 4 * x * x * x }
-        let inv = -2 * x + 2
-        return 1 - (inv * inv * inv) * 0.5
-    }
-
     private static func lerp(_ a: Double, _ b: Double, _ t: Double) -> Double {
         a + (b - a) * t
     }
@@ -224,18 +214,67 @@ struct EclipseCelestialGlyph: View {
 
             if moonMix > 0.005 {
                 let moonRadius = d * 0.36
-                var layer = context
                 let moonPath = crescentMoonPath(
                     center: center,
                     radius: moonRadius,
                     occluderRadius: moonRadius * 0.85,
                     slideDistance: moonRadius * 0.50
                 )
-                layer.fill(moonPath, with: .color(resolvedTint.opacity(moonMix)))
+                context.fill(moonPath, with: .color(resolvedTint.opacity(moonMix)))
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Display-Link Frame Driver
+
+/// Vsync-synchronized frame animator for smooth 60/120Hz `EclipseAppearanceControl` transitions.
+@MainActor
+private final class EclipseDisplayLinkDriver: NSObject {
+    private var displayLink: CADisplayLink?
+    private var startTimestamp: CFTimeInterval = 0
+    private var duration: TimeInterval = 0.65
+    private var onFrame: ((Double) -> Void)?
+    private var onComplete: (() -> Void)?
+
+    func start(
+        duration: TimeInterval,
+        onFrame: @escaping (Double) -> Void,
+        onComplete: @escaping () -> Void
+    ) {
+        cancel()
+        self.duration = max(duration, 0.01)
+        self.startTimestamp = CACurrentMediaTime()
+        self.onFrame = onFrame
+        self.onComplete = onComplete
+
+        let link = CADisplayLink(target: self, selector: #selector(handleTick(_:)))
+        link.add(to: .main, forMode: .common)
+        self.displayLink = link
+    }
+
+    func cancel() {
+        displayLink?.invalidate()
+        displayLink = nil
+        onFrame = nil
+        onComplete = nil
+    }
+
+    @objc private func handleTick(_ link: CADisplayLink) {
+        let elapsed = CACurrentMediaTime() - startTimestamp
+        let u = min(max(elapsed / duration, 0.0), 1.0)
+        onFrame?(u)
+        if u >= 1.0 {
+            let completion = onComplete
+            cancel()
+            completion?()
+        }
+    }
+
+    deinit {
+        displayLink?.invalidate()
     }
 }
 
@@ -244,24 +283,39 @@ struct EclipseCelestialGlyph: View {
 /// Liquid-glass solar-eclipse Day/Night toggle paired with a compact `"Follow system"` chip
 /// preserving BunkMath's 3-state `AppearanceMode`. Mirrors Android `EclipseAppearanceControl`.
 struct EclipseAppearanceControl: View {
-    @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.colorScheme) private var environmentColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @Binding var mode: AppearanceMode
+    /// Optional true OS system color scheme (unaffected by window-level `.preferredColorScheme`).
+    var resolvedSystemColorScheme: ColorScheme? = nil
+    /// Invoked every frame during drag scrubbing and tap/`"Follow system"` transitions.
+    var onProgressChange: ((Double) -> Void)? = nil
+    /// Invoked once when the interaction settles (or flushes on background/disappear).
     var onCommit: ((AppearanceMode) -> Void)? = nil
 
     @State private var progress: Double = 1.0
     @State private var pendingMode: AppearanceMode?
     @State private var isDragging = false
     @State private var dragStartProgress: Double?
-    @State private var animationTask: Task<Void, Never>?
+    @State private var lastCrossedDarkSide: Bool?
+    @State private var displayDriver = EclipseDisplayLinkDriver()
+
+    private var effectiveSystemColorScheme: ColorScheme {
+        resolvedSystemColorScheme ?? environmentColorScheme
+    }
 
     private var displayedIsDark: Bool {
         switch pendingMode ?? mode {
-        case .system: systemColorScheme == .dark
+        case .system: effectiveSystemColorScheme == .dark
         case .light: false
         case .dark: true
         }
+    }
+
+    private var isAnimating: Bool {
+        pendingMode != nil
     }
 
     var body: some View {
@@ -282,14 +336,12 @@ struct EclipseAppearanceControl: View {
             .onTapGesture {
                 let nextDark = !darkTarget
                 let nextMode: AppearanceMode = nextDark ? .dark : .light
-                BunkMathHaptics.selection()
                 animate(toDark: nextDark, commitMode: nextMode)
             }
             .gesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { value in
-                        animationTask?.cancel()
-                        animationTask = nil
+                        displayDriver.cancel()
                         isDragging = true
                         let start = dragStartProgress ?? progress
                         if dragStartProgress == nil {
@@ -299,7 +351,8 @@ struct EclipseAppearanceControl: View {
                             EclipseToggleMath.thumbCenterDarkFraction - EclipseToggleMath.thumbCenterLightFraction
                         )
                         let deltaFraction = Double(value.translation.width / max(travel, 1))
-                        progress = min(max(start + deltaFraction, 0), 1)
+                        let nextProgress = min(max(start + deltaFraction, 0), 1)
+                        applyLiveProgress(nextProgress, fireTotalityHaptic: !reduceMotion)
                     }
                     .onEnded { value in
                         isDragging = false
@@ -307,10 +360,9 @@ struct EclipseAppearanceControl: View {
                         let velocityX = value.predictedEndTranslation.width - value.translation.width
                         let destDark = EclipseToggleMath.resolveDragSettleDark(
                             currentP: progress,
-                            velocityX: velocityX * 3.0
+                            velocityX: velocityX
                         )
                         let nextMode: AppearanceMode = destDark ? .dark : .light
-                        BunkMathHaptics.selection()
                         animate(toDark: destDark, commitMode: nextMode)
                     }
             )
@@ -324,12 +376,12 @@ struct EclipseAppearanceControl: View {
             }
 
             followSystemChip(selected: followSystem, darkMix: mix) {
-                BunkMathHaptics.selection()
                 if followSystem {
                     let keepMode: AppearanceMode = darkTarget ? .dark : .light
+                    BunkMathHaptics.impact(.soft)
                     commitImmediately(keepMode, targetDark: darkTarget)
                 } else {
-                    let sysDark = systemColorScheme == .dark
+                    let sysDark = effectiveSystemColorScheme == .dark
                     animate(toDark: sysDark, commitMode: .system)
                 }
             }
@@ -337,16 +389,19 @@ struct EclipseAppearanceControl: View {
         .frame(maxWidth: .infinity)
         .onAppear {
             let initialDark: Bool = switch mode {
-            case .system: systemColorScheme == .dark
+            case .system: effectiveSystemColorScheme == .dark
             case .light: false
             case .dark: true
             }
-            progress = initialDark ? 1.0 : 0.0
+            let initialProgress = initialDark ? 1.0 : 0.0
+            progress = initialProgress
+            lastCrossedDarkSide = initialDark
+            onProgressChange?(initialProgress)
         }
         .onChange(of: mode) { _, newMode in
-            guard !isDragging, pendingMode == nil, animationTask == nil else { return }
+            guard !isDragging, !isAnimating else { return }
             let targetDark: Bool = switch newMode {
-            case .system: systemColorScheme == .dark
+            case .system: effectiveSystemColorScheme == .dark
             case .light: false
             case .dark: true
             }
@@ -354,21 +409,17 @@ struct EclipseAppearanceControl: View {
                 animate(toDark: targetDark, commitMode: nil)
             }
         }
-        .onChange(of: systemColorScheme) { _, newScheme in
+        .onChange(of: effectiveSystemColorScheme) { _, newScheme in
             guard !isDragging, (pendingMode ?? mode) == .system else { return }
             animate(toDark: newScheme == .dark, commitMode: nil)
         }
-        .onDisappear {
-            if let modeToCommit = pendingMode {
-                pendingMode = nil
-                animationTask?.cancel()
-                animationTask = nil
-                mode = modeToCommit
-                onCommit?(modeToCommit)
-            } else {
-                animationTask?.cancel()
-                animationTask = nil
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase != .active {
+                flushPendingTransition()
             }
+        }
+        .onDisappear {
+            flushPendingTransition()
         }
     }
 
@@ -381,62 +432,126 @@ struct EclipseAppearanceControl: View {
         }
     }
 
+    private func applyLiveProgress(_ nextProgress: Double, fireTotalityHaptic: Bool) {
+        let clamped = min(max(nextProgress, 0.0), 1.0)
+        progress = clamped
+        onProgressChange?(clamped)
+
+        guard fireTotalityHaptic else {
+            lastCrossedDarkSide = clamped >= 0.5
+            return
+        }
+
+        if let prevDark = lastCrossedDarkSide {
+            // Tiny hysteresis deadband around 0.5 prevents double-buzzing when holding at totality.
+            if !prevDark && clamped >= 0.504 {
+                lastCrossedDarkSide = true
+                BunkMathHaptics.impact(.rigid)
+            } else if prevDark && clamped <= 0.496 {
+                lastCrossedDarkSide = false
+                BunkMathHaptics.impact(.rigid)
+            }
+        } else {
+            lastCrossedDarkSide = clamped >= 0.5
+        }
+    }
+
+    private func commitModeOnce(_ finalMode: AppearanceMode, targetProgress: Double) {
+        progress = targetProgress
+        lastCrossedDarkSide = targetProgress >= 0.5
+        onProgressChange?(targetProgress)
+        if mode != finalMode {
+            mode = finalMode
+        }
+        onCommit?(finalMode)
+    }
+
+    private func flushPendingTransition() {
+        displayDriver.cancel()
+        if let modeToCommit = pendingMode {
+            pendingMode = nil
+            let destDark: Bool = switch modeToCommit {
+            case .system: effectiveSystemColorScheme == .dark
+            case .light: false
+            case .dark: true
+            }
+            commitModeOnce(modeToCommit, targetProgress: destDark ? 1.0 : 0.0)
+        } else if isDragging {
+            isDragging = false
+            dragStartProgress = nil
+            let settledDark: Bool = switch mode {
+            case .system: effectiveSystemColorScheme == .dark
+            case .light: false
+            case .dark: true
+            }
+            applyLiveProgress(settledDark ? 1.0 : 0.0, fireTotalityHaptic: false)
+        }
+    }
+
     private func commitImmediately(_ targetMode: AppearanceMode, targetDark: Bool) {
-        animationTask?.cancel()
-        animationTask = nil
+        displayDriver.cancel()
         pendingMode = nil
-        progress = targetDark ? 1.0 : 0.0
-        mode = targetMode
-        onCommit?(targetMode)
+        commitModeOnce(targetMode, targetProgress: targetDark ? 1.0 : 0.0)
     }
 
     private func animate(toDark destDark: Bool, commitMode: AppearanceMode?) {
-        animationTask?.cancel()
-        animationTask = nil
+        displayDriver.cancel()
         pendingMode = commitMode
 
         let destP = destDark ? 1.0 : 0.0
-        if reduceMotion || abs(destP - progress) < 0.001 {
-            progress = destP
+
+        if abs(destP - progress) < 0.001 {
+            if let finalMode = pendingMode {
+                pendingMode = nil
+                commitModeOnce(finalMode, targetProgress: destP)
+            } else {
+                applyLiveProgress(destP, fireTotalityHaptic: false)
+            }
+            BunkMathHaptics.impact(.soft)
+            return
+        }
+
+        if reduceMotion {
             let finalMode = pendingMode
             pendingMode = nil
+            withAnimation(BunkMathMotion.reduceMotionFade) {
+                progress = destP
+                lastCrossedDarkSide = destDark
+                onProgressChange?(destP)
+            }
             if let finalMode {
-                mode = finalMode
+                if mode != finalMode {
+                    mode = finalMode
+                }
                 onCommit?(finalMode)
             }
+            BunkMathHaptics.impact(.soft)
             return
         }
 
         let startP = min(max(progress, 0), 1)
         let tStart = EclipseToggleMath.normalizedTimeForProgress(startP)
         let tEnd = destDark ? 1.0 : 0.0
-        let duration = max(abs(tEnd - tStart) * EclipseToggleMath.toggleDurationSeconds, 0.08)
+        let duration = EclipseToggleMath.settleDuration(from: startP, to: destP)
 
-        animationTask = Task { @MainActor in
-            let startDate = Date.timeIntervalSinceReferenceDate
-            let frameIntervalNs: UInt64 = 8_333_333 // ~120fps ceiling
-
-            while !Task.isCancelled {
-                let elapsed = Date.timeIntervalSinceReferenceDate - startDate
-                let u = min(max(elapsed / duration, 0), 1)
+        displayDriver.start(
+            duration: duration,
+            onFrame: { u in
                 let t = tStart + (tEnd - tStart) * u
-                progress = EclipseToggleMath.progressForNormalizedTime(t)
-                if u >= 1.0 {
-                    break
+                let nextP = EclipseToggleMath.progressForNormalizedTime(t)
+                applyLiveProgress(nextP, fireTotalityHaptic: true)
+            },
+            onComplete: {
+                let finalMode = pendingMode
+                pendingMode = nil
+                if let finalMode {
+                    commitModeOnce(finalMode, targetProgress: destP)
+                } else {
+                    applyLiveProgress(destP, fireTotalityHaptic: true)
                 }
-                try? await Task.sleep(nanoseconds: frameIntervalNs)
+                BunkMathHaptics.impact(.soft)
             }
-
-            guard !Task.isCancelled else { return }
-            progress = destP
-            animationTask = nil
-            let finalMode = pendingMode
-            pendingMode = nil
-            if let finalMode {
-                mode = finalMode
-                onCommit?(finalMode)
-            }
-        }
+        )
     }
 
     private func followSystemChip(selected: Bool, darkMix: Double, action: @escaping () -> Void) -> some View {
@@ -575,6 +690,7 @@ private struct EclipseThemeToggleCanvas: View {
                 rect: thumbRect,
                 radius: thumbRadius,
                 darkMix: g,
+                totality: BunkMathPalette.totalityFactor(for: p),
                 eclipseBackingAlpha: EclipseToggleMath.eclipseBackingAlpha(p)
             )
 
@@ -643,9 +759,10 @@ private struct EclipseThemeToggleCanvas: View {
         rect: CGRect,
         radius: CGFloat,
         darkMix: Double,
+        totality: Double,
         eclipseBackingAlpha: Double
     ) {
-        let style = ObsidianGlassTokens.resolve(level: .control, darkMix: darkMix)
+        let style = ObsidianGlassTokens.resolve(level: .control, darkMix: darkMix, totality: totality)
         let thumbPath = Path(roundedRect: rect, cornerRadius: radius, style: .continuous)
 
         // Grounded drop shadows

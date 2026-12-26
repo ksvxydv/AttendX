@@ -605,11 +605,35 @@ nonisolated final class BunkMathRepository: @unchecked Sendable {
 
     @discardableResult
     func deleteSemester(_ semesterId: String) throws -> Bool {
-        let deleted = try database.perform { conn in
-            try conn.execute(
+        let now = clock.nowMillis()
+        let deleted = try database.inTransaction { conn -> Bool in
+            let wasActive = try conn.queryOne(
+                "SELECT isActive FROM semesters WHERE id = ? LIMIT 1",
+                bindings: [.text(semesterId)]
+            ) { $0.bool(at: 0) } ?? false
+
+            let removed = try conn.execute(
                 "DELETE FROM semesters WHERE id = ?",
                 bindings: [.text(semesterId)]
             ) > 0
+
+            if removed && wasActive {
+                let fallbackId = try conn.queryOne(
+                    """
+                    SELECT id FROM semesters
+                    ORDER BY startDateEpochDay DESC, updatedAt DESC
+                    LIMIT 1
+                    """,
+                    mapper: { try $0.text(at: 0) }
+                )
+                if let fallbackId {
+                    try conn.execute(
+                        "UPDATE semesters SET isActive = 1, updatedAt = ? WHERE id = ?",
+                        bindings: [.integer(now), .text(fallbackId)]
+                    )
+                }
+            }
+            return removed
         }
         if deleted {
             onDidMutate?()
@@ -1281,6 +1305,7 @@ final class BunkMathStore: ObservableObject {
     @Published private(set) var lastError: String?
     /// Invoked after semester, timetable, holiday, or backup changes in production builds only.
     var onScheduleDidChange: (() -> Void)?
+    private let refreshCounter = RefreshGenerationCounter()
 
     init(
         repository: BunkMathRepository,
@@ -1295,9 +1320,12 @@ final class BunkMathStore: ObservableObject {
         self.widgetSnapshotStore = widgetSnapshotStore
         self.widgetClock = widgetClock
 
+        let counter = self.refreshCounter
         self.repository.onDidMutate = { [weak self] in
+            let capturedGen = counter.current()
             Task { @MainActor [weak self] in
-                self?.refresh()
+                guard let self, counter.current() == capturedGen else { return }
+                self.refresh()
             }
         }
         refresh()
@@ -1305,6 +1333,7 @@ final class BunkMathStore: ObservableObject {
 
     /// Reloads all published state from SQLite and `UserDefaults`, then syncs the widget snapshot.
     func refresh() {
+        refreshCounter.increment()
         do {
             let allSemesters = try repository.getAllSemesters()
             let active = allSemesters.first(where: \.isActive)
@@ -1338,5 +1367,22 @@ final class BunkMathStore: ObservableObject {
 
     func clearError() {
         lastError = nil
+    }
+}
+
+private nonisolated final class RefreshGenerationCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Int = 0
+
+    func current() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func increment() {
+        lock.lock()
+        value &+= 1
+        lock.unlock()
     }
 }

@@ -85,7 +85,7 @@ nonisolated enum IOSAiVisionOutcome {
 ///   (never emitting `Confidence.GREEN`).
 nonisolated final class IOSScannerClient: @unchecked Sendable {
 
-    static let defaultWorkerURL = "https://bunkmath-scanner.ksvcodes.workers.dev/parse-timetable-image"
+    static let defaultWorkerURL = "https://bunkmath-scanner.ksvcodes.workers.dev"
     static let defaultGeminiBaseURL = "https://generativelanguage.googleapis.com/v1beta"
     static let defaultPrimaryModel = "gemini-3.8-flash"
     static let defaultFallbackModel = "gemini-3.5-flash-lite"
