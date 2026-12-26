@@ -8,6 +8,7 @@ enum class PdfErrorKind {
     CORRUPT_OR_ENCRYPTED,
     IO_ERROR,
     OUT_OF_MEMORY,
+    TOO_COMPLEX,
 }
 
 /**
