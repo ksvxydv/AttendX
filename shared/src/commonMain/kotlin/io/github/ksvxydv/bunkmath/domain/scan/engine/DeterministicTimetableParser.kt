@@ -39,8 +39,12 @@ data class ChartParseResult(
  */
 object DeterministicTimetableParser {
 
+    // A document-wide ceiling on cell visits and word checks, including empty cells.
+    private const val MAX_CELL_SCAN_WORK = 1_000_000L
+
     /**
-     * Parses every timetable chart found in [pages].
+     * Parses every timetable chart found in [pages], or returns an empty list if the document
+     * exceeds the cell extraction work budget.
      */
     fun parseCharts(
         pages: List<PageGeometry>,
@@ -49,6 +53,7 @@ object DeterministicTimetableParser {
         defaultLabUnits: Int = 1,
     ): List<ChartParseResult> {
         val partitions = GridBuilder.partitionDocument(pages)
+        if (!fitsCellScanBudget(partitions)) return emptyList()
         return partitions.map { partition ->
             parseSingleChart(
                 partition = partition,
@@ -59,9 +64,40 @@ object DeterministicTimetableParser {
         }
     }
 
+    private fun fitsCellScanBudget(partitions: List<ChartPartition>): Boolean {
+        var remaining = MAX_CELL_SCAN_WORK
+
+        fun charge(rows: Int, columns: Int, words: Int): Boolean {
+            val cells = rows.toLong() * columns
+            val workPerCell = words.toLong() + 1
+            // Check before multiplying so even oversized geometry cannot overflow the estimate.
+            if (cells > remaining / workPerCell) return false
+            remaining -= cells * workPerCell
+            return true
+        }
+
+        for (partition in partitions) {
+            val main = partition.mainTable
+            val labeledRows = main.rows.count { it.dayOfWeek != null && it.dayLabel != null }
+            val columns = main.builtColumns.columns.size
+            if (!charge(labeledRows, columns, main.page.words.size)) return false
+            if (labeledRows == 0 || columns == 0) continue
+
+            // Only rows before the first labeled row are stitched onto the last main row.
+            for (continuation in partition.continuations) {
+                val firstLabeled = continuation.rows.indexOfFirst { it.dayLabel != null }
+                val rows = if (firstLabeled < 0) continuation.rows.size else firstLabeled
+                if (!charge(rows, columns, continuation.page.words.size)) return false
+                // Account for visiting a continuation page even when it has no eligible row.
+                if (!charge(1, columns, 0)) return false
+            }
+        }
+        return true
+    }
+
     /**
      * Convenience entry point returning the assembled [ScanResult] for the first chart (or an
-     * empty [ScanResult] when no timetable header band is detected).
+     * empty [ScanResult] when no timetable header band is detected or the work budget is exceeded).
      */
     fun parse(
         pages: List<PageGeometry>,
