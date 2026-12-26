@@ -17,8 +17,13 @@ nonisolated enum PDFExtractionOutcome {
 nonisolated enum PDFKitGeometryExtractor {
 
     /// Extracts text tokens (with word-level top-left bounding boxes) and vector ruling segments
-    /// from a local PDF URL, enforcing `:shared`'s `PdfGeometryLimits`.
-    static func extract(url: URL) -> PDFExtractionOutcome {
+    /// from a local PDF URL. Drawing limits apply across the whole document, in addition to
+    /// the shared file size and page limits.
+    static func extract(
+        url: URL,
+        maxSegments: Int = 16_384,
+        maxDrawingOperations: Int = 100_000
+    ) -> PDFExtractionOutcome {
         let fm = FileManager.default
         guard fm.fileExists(atPath: url.path) else {
             return .failure(kind: .ioError, message: "PDF file could not be found.")
@@ -58,12 +63,18 @@ nonisolated enum PDFKitGeometryExtractor {
             )
         }
 
+        let budget = GeometryBudget(segments: maxSegments, operations: maxDrawingOperations)
         var extractedPages: [ExtractedPdfPage] = []
         extractedPages.reserveCapacity(pageCount)
 
         for index in 0..<pageCount {
             guard let page = document.page(at: index) else { continue }
-            let extracted = extractPage(page: page, pageNumber: index + 1)
+            guard let extracted = extractPage(page: page, pageNumber: index + 1, budget: budget) else {
+                return .failure(
+                    kind: .tooComplex,
+                    message: "PDF drawing is too complex to scan. Try a simpler PDF or a screenshot."
+                )
+            }
             extractedPages.append(extracted)
         }
 
@@ -72,15 +83,19 @@ nonisolated enum PDFKitGeometryExtractor {
     }
 
     /// Extracts a single `PDFPage` into an `ExtractedPdfPage` with top-left coordinates.
-    static func extractPage(page: PDFPage, pageNumber: Int) -> ExtractedPdfPage {
+    private static func extractPage(
+        page: PDFPage, pageNumber: Int, budget: GeometryBudget
+    ) -> ExtractedPdfPage? {
         let cropBox = page.bounds(for: .cropBox)
         let mediaBox = page.bounds(for: .mediaBox)
         let bounds = cropBox.isEmpty ? mediaBox : cropBox
         let width = Double(max(bounds.width, 1))
         let height = Double(max(bounds.height, 1))
 
+        guard let segments = extractVectorSegments(from: page, bounds: bounds, budget: budget) else {
+            return nil
+        }
         let words = extractWords(from: page, bounds: bounds)
-        let segments = extractVectorSegments(from: page, bounds: bounds)
 
         var totalChars = 0
         var garbledChars = 0
@@ -239,8 +254,21 @@ nonisolated enum PDFKitGeometryExtractor {
 
     // MARK: - Vector Ruling Segment Extraction via CoreGraphics CGPDFOperatorTable
 
+    // Shared by every page. Discarded paths still count toward the allocation budget.
+    private final class GeometryBudget {
+        var segmentsRemaining: Int
+        var operationsRemaining: Int
+        var exceeded = false
+
+        init(segments: Int, operations: Int) {
+            segmentsRemaining = segments
+            operationsRemaining = operations
+        }
+    }
+
     private final class SegmentCollector {
         let pageBounds: CGRect
+        let budget: GeometryBudget
         var ctmStack: [CGAffineTransform] = []
         var ctm: CGAffineTransform = .identity
         var currentPoint: CGPoint?
@@ -248,8 +276,31 @@ nonisolated enum PDFKitGeometryExtractor {
         var pendingSegments: [GeoSegment] = []
         var segments: [GeoSegment] = []
 
-        init(pageBounds: CGRect) {
+        init(pageBounds: CGRect, budget: GeometryBudget) {
             self.pageBounds = pageBounds
+            self.budget = budget
+        }
+
+        // Count all registered callbacks, including malformed operators and graphics state changes.
+        static func handle(
+            _ scanner: CGPDFScannerRef,
+            _ info: UnsafeMutableRawPointer?,
+            _ operation: (SegmentCollector) -> Void
+        ) {
+            guard let info else { return }
+            let collector = Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue()
+            let budget = collector.budget
+            guard !budget.exceeded else { return }
+            guard budget.operationsRemaining > 0 else {
+                budget.exceeded = true
+                CGPDFScannerStop(scanner)
+                return
+            }
+            budget.operationsRemaining -= 1
+            operation(collector)
+            if budget.exceeded {
+                CGPDFScannerStop(scanner)
+            }
         }
 
         func pushState() {
@@ -339,6 +390,11 @@ nonisolated enum PDFKitGeometryExtractor {
             let dy = abs(y1 - y0)
             let isAxisAligned = (dx <= 1.2 && dy >= 4.0) || (dy <= 1.2 && dx >= 4.0)
             guard isAxisAligned else { return }
+            guard budget.segmentsRemaining > 0 else {
+                budget.exceeded = true
+                return
+            }
+            budget.segmentsRemaining -= 1
 
             pendingSegments.append(
                 GeoSegment(x0: x0, y0: y0, x1: x1, y1: y1).normalized()
@@ -346,91 +402,98 @@ nonisolated enum PDFKitGeometryExtractor {
         }
     }
 
-    private static func extractVectorSegments(from page: PDFPage, bounds: CGRect) -> [GeoSegment] {
+    private static func extractVectorSegments(
+        from page: PDFPage, bounds: CGRect, budget: GeometryBudget
+    ) -> [GeoSegment]? {
         guard let cgPage = page.pageRef,
               let table = CGPDFOperatorTableCreate() else {
             return []
         }
 
-        let collector = SegmentCollector(pageBounds: bounds)
+        defer { CGPDFOperatorTableRelease(table) }
+
+        let collector = SegmentCollector(pageBounds: bounds, budget: budget)
         let info = Unmanaged.passUnretained(collector).toOpaque()
 
-        CGPDFOperatorTableSetCallback(table, "q") { _, info in
-            guard let info else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().pushState()
+        CGPDFOperatorTableSetCallback(table, "q") { scanner, info in
+            SegmentCollector.handle(scanner, info) { $0.pushState() }
         }
-        CGPDFOperatorTableSetCallback(table, "Q") { _, info in
-            guard let info else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().popState()
+        CGPDFOperatorTableSetCallback(table, "Q") { scanner, info in
+            SegmentCollector.handle(scanner, info) { $0.popState() }
         }
         CGPDFOperatorTableSetCallback(table, "cm") { scanner, info in
-            guard let info else { return }
-            var f: CGPDFReal = 0
-            var e: CGPDFReal = 0
-            var d: CGPDFReal = 0
-            var c: CGPDFReal = 0
-            var b: CGPDFReal = 0
-            var a: CGPDFReal = 0
-            guard CGPDFScannerPopNumber(scanner, &f),
-                  CGPDFScannerPopNumber(scanner, &e),
-                  CGPDFScannerPopNumber(scanner, &d),
-                  CGPDFScannerPopNumber(scanner, &c),
-                  CGPDFScannerPopNumber(scanner, &b),
-                  CGPDFScannerPopNumber(scanner, &a) else { return }
-            let t = CGAffineTransform(a: a, b: b, c: c, d: d, tx: e, ty: f)
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().concat(t)
+            SegmentCollector.handle(scanner, info) { collector in
+                var f: CGPDFReal = 0
+                var e: CGPDFReal = 0
+                var d: CGPDFReal = 0
+                var c: CGPDFReal = 0
+                var b: CGPDFReal = 0
+                var a: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &f),
+                      CGPDFScannerPopNumber(scanner, &e),
+                      CGPDFScannerPopNumber(scanner, &d),
+                      CGPDFScannerPopNumber(scanner, &c),
+                      CGPDFScannerPopNumber(scanner, &b),
+                      CGPDFScannerPopNumber(scanner, &a) else { return }
+                let t = CGAffineTransform(a: a, b: b, c: c, d: d, tx: e, ty: f)
+                collector.concat(t)
+            }
         }
         CGPDFOperatorTableSetCallback(table, "m") { scanner, info in
-            guard let info else { return }
-            var y: CGPDFReal = 0
-            var x: CGPDFReal = 0
-            guard CGPDFScannerPopNumber(scanner, &y),
-                  CGPDFScannerPopNumber(scanner, &x) else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().moveTo(CGPoint(x: x, y: y))
+            SegmentCollector.handle(scanner, info) { collector in
+                var y: CGPDFReal = 0
+                var x: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                collector.moveTo(CGPoint(x: x, y: y))
+            }
         }
         CGPDFOperatorTableSetCallback(table, "l") { scanner, info in
-            guard let info else { return }
-            var y: CGPDFReal = 0
-            var x: CGPDFReal = 0
-            guard CGPDFScannerPopNumber(scanner, &y),
-                  CGPDFScannerPopNumber(scanner, &x) else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().lineTo(CGPoint(x: x, y: y))
+            SegmentCollector.handle(scanner, info) { collector in
+                var y: CGPDFReal = 0
+                var x: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                collector.lineTo(CGPoint(x: x, y: y))
+            }
         }
-        CGPDFOperatorTableSetCallback(table, "h") { _, info in
-            guard let info else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().closeSubpath()
+        CGPDFOperatorTableSetCallback(table, "h") { scanner, info in
+            SegmentCollector.handle(scanner, info) { $0.closeSubpath() }
         }
         CGPDFOperatorTableSetCallback(table, "re") { scanner, info in
-            guard let info else { return }
-            var h: CGPDFReal = 0
-            var w: CGPDFReal = 0
-            var y: CGPDFReal = 0
-            var x: CGPDFReal = 0
-            guard CGPDFScannerPopNumber(scanner, &h),
-                  CGPDFScannerPopNumber(scanner, &w),
-                  CGPDFScannerPopNumber(scanner, &y),
-                  CGPDFScannerPopNumber(scanner, &x) else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().appendRect(CGRect(x: x, y: y, width: w, height: h))
+            SegmentCollector.handle(scanner, info) { collector in
+                var h: CGPDFReal = 0
+                var w: CGPDFReal = 0
+                var y: CGPDFReal = 0
+                var x: CGPDFReal = 0
+                guard CGPDFScannerPopNumber(scanner, &h),
+                      CGPDFScannerPopNumber(scanner, &w),
+                      CGPDFScannerPopNumber(scanner, &y),
+                      CGPDFScannerPopNumber(scanner, &x) else { return }
+                collector.appendRect(CGRect(x: x, y: y, width: w, height: h))
+            }
         }
 
         let commitOps = ["S", "s", "B", "B*", "b", "b*", "f", "F", "f*"]
         for op in commitOps {
-            CGPDFOperatorTableSetCallback(table, op) { _, info in
-                guard let info else { return }
-                Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().commitPath()
+            CGPDFOperatorTableSetCallback(table, op) { scanner, info in
+                SegmentCollector.handle(scanner, info) { $0.commitPath() }
             }
         }
-        CGPDFOperatorTableSetCallback(table, "n") { _, info in
-            guard let info else { return }
-            Unmanaged<SegmentCollector>.fromOpaque(info).takeUnretainedValue().discardPath()
+        CGPDFOperatorTableSetCallback(table, "n") { scanner, info in
+            SegmentCollector.handle(scanner, info) { $0.discardPath() }
         }
 
         let stream = CGPDFContentStreamCreateWithPage(cgPage)
         let scanner = CGPDFScannerCreate(stream, table, info)
-        CGPDFScannerScan(scanner)
-        CGPDFScannerRelease(scanner)
-        CGPDFContentStreamRelease(stream)
+        defer {
+            CGPDFScannerRelease(scanner)
+            CGPDFContentStreamRelease(stream)
+        }
 
-        return collector.segments
+        withExtendedLifetime(collector) {
+            _ = CGPDFScannerScan(scanner)
+        }
+        return budget.exceeded ? nil : collector.segments
     }
 }

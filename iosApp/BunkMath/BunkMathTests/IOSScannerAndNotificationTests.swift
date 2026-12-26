@@ -74,6 +74,47 @@ final class IOSScannerAndNotificationTests: XCTestCase {
         )
     }
 
+    func testPDFKitGeometryExtractor_enforcesDrawingBudgetsAcrossPages() throws {
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200))
+        let tempURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("bunkmath-test-tt-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        func writeGrid(pages: Int) throws {
+            let pdfData = renderer.pdfData { ctx in
+                for _ in 0..<pages {
+                    ctx.beginPage()
+                    for row in 1...12 {
+                        let y = CGFloat(row * 10)
+                        ctx.cgContext.move(to: CGPoint(x: 10, y: y))
+                        ctx.cgContext.addLine(to: CGPoint(x: 190, y: y))
+                    }
+                    ctx.cgContext.strokePath()
+                }
+            }
+            try pdfData.write(to: tempURL)
+        }
+
+        // Each page fits alone, but together their ruling segments exceed the document budget.
+        try writeGrid(pages: 1)
+        guard case .success = PDFKitGeometryExtractor.extract(url: tempURL, maxSegments: 20) else {
+            return XCTFail("Expected one grid to fit within the segment budget")
+        }
+
+        try writeGrid(pages: 2)
+        guard case .failure(let segmentError, _) = PDFKitGeometryExtractor.extract(url: tempURL, maxSegments: 20) else {
+            return XCTFail("Expected two grids to exceed the document segment budget")
+        }
+        XCTAssertEqual(segmentError, .tooComplex)
+
+        guard case .failure(let operationError, _) = PDFKitGeometryExtractor.extract(
+            url: tempURL, maxDrawingOperations: 0
+        ) else {
+            return XCTFail("Expected the drawing operation budget to stop extraction")
+        }
+        XCTAssertEqual(operationError, .tooComplex)
+    }
+
     // MARK: - 2. ScanDiagnosticExporter Redaction Guarantee
 
     func testScanDiagnosticExporter_containsValidRedactedJsonWithZeroPII() throws {
